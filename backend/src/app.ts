@@ -30,6 +30,7 @@ import { ConnectedAppsService, PROVIDER as CALENDAR_PROVIDER } from "./service.j
 import { ANTHROPIC_FILE_CLEANUP, Store, SUPABASE_AUTH_CLEANUP } from "./store.js";
 import { UsageLimiter } from "./policy.js";
 import { ShopifyUcpService } from "./shopify/ucp.js";
+import { HttpAllegroClient } from "./products/allegro.js";
 import type { LedgerEvent } from "./usageLedger.js";
 import { TOOLKITS } from "./tools/catalog.js";
 import { ComposioToolsProvider } from "./tools/composio.js";
@@ -66,6 +67,8 @@ export async function buildApp(
     paymentWallet?: PaymentWallet | null;
     sellerHttp?: SellerHttp;
     shopify?: ShopifyUcpService | null;
+    /** find_products' shop APIs; tests pass fakes. */
+    products?: { allegro: import("./products/allegro.js").AllegroClient | null; shopify: import("./products/service.js").ShopCatalogSearch | null } | null;
   } = {},
 ) {
   const store =
@@ -150,10 +153,19 @@ export async function buildApp(
             bookingEnabled: config.flights.bookingEnabled,
           }
         : null;
+  // find_products (decision 2026-11-29-doddy-does-more-on-his-own): Allegro when the owner set its keys, Shopify's catalog in live mode.
+  const shopify = config.mode === "live" ? (overrides.shopify === undefined ? new ShopifyUcpService() : overrides.shopify) : null;
+  const products =
+    overrides.products !== undefined
+      ? overrides.products
+      : config.mode === "live"
+        ? { allegro: config.allegro ? new HttpAllegroClient(config.allegro.clientId, config.allegro.clientSecret, config.allegro.environment) : null, shopify }
+        : null;
   const tools = new CloudToolsService({
     store,
     provider: toolsProvider,
     flights,
+    products,
     claude,
     travelClaude,
     documentLinks,
@@ -276,7 +288,6 @@ export async function buildApp(
       : null;
   // Real Shopify/Shop MCP only. Offline/mock mode never invents products or carts.
   // Anonymous Shop MCP calls create carts and checkouts but cannot charge or place orders.
-  const shopify = config.mode === "live" ? (overrides.shopify === undefined ? new ShopifyUcpService() : overrides.shopify) : null;
   // Ask Doddy (ADR-587): always routed; without an Anthropic key it says "not set up" (503).
   const assist = new AssistService({ store, once: askOnce, claude, limits: config.limits, log: (line) => process.stdout.write(`${JSON.stringify(line)}\n`) });
   const handler = createHandler({

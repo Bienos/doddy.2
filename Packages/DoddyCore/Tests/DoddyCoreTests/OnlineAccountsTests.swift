@@ -79,7 +79,7 @@ final class OnlineAccountsContractTests: XCTestCase {
         // of its own either: it follows Find places' switch (decision 2026-11-14-plan-evening-tool).
         XCTAssertEqual(Set(catalog.toolkits.flatMap(\.tools).map(\.name)),
                        CloudToolName.all.subtracting([CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow,
-                                                      CloudToolName.planEvening])
+                                                      CloudToolName.planEvening, CloudToolName.findProducts])
                            .subtracting(CloudToolName.flightTools))
 
         let on = try decode(ToolsCatalog.self, "catalog-gmail-on")

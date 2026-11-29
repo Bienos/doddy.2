@@ -410,6 +410,8 @@ Live mode only, each part off by default: `FLIGHT_SEARCH_ENABLED=1` (Kiwi.com's 
 refuses to book with a live key). Offline tests: `cd backend && npm run build && node --test dist/test/flights.test.js`
 (fake Kiwi and Duffel clients; no network, no key).
 
+Shop search (`find_products`, `backend/src/products/`): live mode only. `ALLEGRO_CLIENT_ID` and `ALLEGRO_CLIENT_SECRET` (both or neither; `ALLEGRO_ENVIRONMENT=sandbox` for Allegro's sandbox) turn on Allegro's offer search, which Allegro opens only to applications it verified; Shopify's catalog (Shop MCP) needs no key. Tests: `backend/test/products.test.ts` (fakes, no network).
+
 ### Troubleshooting
 | Symptom | Likely cause |
 |---|---|

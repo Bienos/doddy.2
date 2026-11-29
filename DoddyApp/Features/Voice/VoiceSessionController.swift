@@ -396,6 +396,8 @@ final class VoiceSessionController {
     @ObservationIgnored private var madeFileNoteClear: Task<Void, Never>?
     /// find_flights: the latest search's flights on Kiwi.com, as buttons (never read out by the agent).
     private(set) var flightLinks: [RunLink] = []
+    /// find_products: the latest search's offers on the shops' own pages, as buttons (never read out by the agent).
+    private(set) var productLinks: [RunLink] = []
     private(set) var isMuted = false {
         didSet {
             syncIsland()
@@ -4577,6 +4579,7 @@ final class VoiceSessionController {
                 }
                 await keepMadeDocument(result, from: cloud)
                 keepFlightLinks(result)
+                if result.tool == CloudToolName.findProducts { productLinks = (result.links ?? []).filter(\.isShopOffer) }
                 await reply(toolCallID, madeFileReply(result))
             } else {
                 // ASK-01: the server makes the card from the arguments alone (nothing is read) and a

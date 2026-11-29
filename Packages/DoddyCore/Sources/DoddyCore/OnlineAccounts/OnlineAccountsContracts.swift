@@ -149,6 +149,14 @@ public struct RunLink: Codable, Equatable, Sendable {
         guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
         return host == "kiwi.com" || host.hasSuffix(".kiwi.com")
     }
+
+    /// A shop's own offer page from find_products (decision 2026-11-29-doddy-does-more-on-his-own): https on a named host,
+    /// with no sign-in details or port, whatever the server sent. Opening it opens the shop's app or site; nothing is bought.
+    public var isShopOffer: Bool {
+        guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil,
+              let host = url.host?.lowercased(), host.contains("."), host != "localhost" else { return false }
+        return !host.hasSuffix(".local") && !host.hasSuffix(".internal") && !host.allSatisfy({ $0.isNumber || $0 == "." })
+    }
 }
 
 /// A file Claude is making for the user (ADR-564). The link opens it in Safari (Quick Look and
@@ -272,6 +280,10 @@ public enum CloudToolName {
         bookFlight: ("Book a flight", flightsAccount, true),
         // The trip planner by voice (TRAVEL_PLANNER.md, "Ekran, potem głos"): reads Kiwi.com, books nothing, runs at once.
         planTrip: ("Plan a trip", flightsAccount, false),
+        // Decision 2026-11-29-doddy-does-more-on-his-own: the shops' own search APIs (Allegro, Shopify's catalog) on
+        // Doddy's server. No account of the user's; it buys nothing, so it runs at once like web_search. Its answer is
+        // the shops' data, outside content; its links are for buttons only.
+        findProducts: ("Find products in shops", "Web search", false),
     ]
     /// Flights (decision 2026-11-11-flights-kiwi-search-duffel-booking): Kiwi.com search, Duffel search and booking.
     public static let findFlights = "find_flights"
@@ -282,6 +294,8 @@ public enum CloudToolName {
     /// missing thing, or searches Kiwi.com and answers with up to three options (backend/src/flights/planTrip.ts).
     /// Its answer is Kiwi.com's data, outside content like `find_flights`; its links are for buttons only.
     public static let planTrip = "plan_trip"
+    /// Offers from the shops' own search APIs (backend/src/products/service.ts).
+    public static let findProducts = "find_products"
     static let flightsAccount = "Flights"
     public static let flightTools: Set<String> = [findFlights, findBookableFlights, checkFlightBooking, bookFlight, planTrip]
     /// Claude (ADR-564): quick writing and summaries, and documents made with Claude's skills.

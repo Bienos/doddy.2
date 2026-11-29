@@ -208,6 +208,7 @@ public enum ActivityText {
         "Checked a flight booking": "Sprawdzono rezerwację lotu",
         // plan_trip, the trip planner by voice (TRAVEL_PLANNER.md).
         "Plan a trip": "Zaplanowano podróż",
+        "Find products in shops": "Szukano produktów w sklepach",
         // ADR-564
         "Ask Claude": "Zapytano Claude’a",
         "Make a document with Claude": "Zlecono Claude’owi dokument",

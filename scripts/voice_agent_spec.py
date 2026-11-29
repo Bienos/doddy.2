@@ -100,6 +100,8 @@ RUNS_NOW_SERVER_READS = {"check_email", "read_email", "find_drive_file", "search
                          "ask_claude", "make_document",
                          # Flights (decision 2026-11-11-flights-kiwi-search-duffel-booking): searches and the booking check.
                          # book_flight is not here: it waits for a tap on the card with the exact booking.
+                         # Shops' own search APIs (decision 2026-11-29-doddy-does-more-on-his-own): offers, nothing bought.
+                         "find_products",
                          "find_flights", "find_bookable_flights", "check_flight_booking"}
 # Since 14 Nov 2026 (decision docs/decisions/2026-11-14-spoken-yes-and-fewer-cards.md, step 2b): Doddy's own changes
 # that have Undo, and the drafts and hand-overs that change nothing anywhere, run when asked with no card. The same list

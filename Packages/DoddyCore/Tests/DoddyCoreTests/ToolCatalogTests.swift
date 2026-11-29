@@ -217,7 +217,9 @@ final class ToolCatalogTests: XCTestCase {
         // websearch.ts also holds the fixed Monid tools (ADR-489); claude.ts the Claude tools (ADR-564).
         XCTAssertEqual(
             Set(server.keys).union([CloudToolName.webSearch, "news_search", "find_places", CloudToolName.planEvening,
-                                    CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow])
+                                    CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow,
+                                    // backend/src/products/service.ts (decision 2026-11-29-doddy-does-more-on-his-own).
+                                    CloudToolName.findProducts])
                 .union(CloudToolName.flightTools),
             CloudToolName.all)
         // plan_evening lives in backend/src/tools/evening.ts (decision 2026-11-14-plan-evening-tool): a read with no account.

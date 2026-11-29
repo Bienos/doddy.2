@@ -201,6 +201,8 @@ export interface Config {
    * and a Duffel test key.
    */
   flights: { kiwiUrl: string | null; duffelToken: string | null; duffelBaseUrl: string; bookingEnabled: boolean };
+  /** Allegro's offer search (find_products), live mode only. Null: not set up. */
+  allegro: { clientId: string; clientSecret: string; environment: "production" | "sandbox" } | null;
   payments: PaymentsSettings;
   /** Doddy Web (ADR-600). Null: no web routes and no web pages on this server. */
   web: WebSettings | null;
@@ -398,6 +400,10 @@ const EnvSchema = z.object({
   DUFFEL_ACCESS_TOKEN: z.string().optional(),
   DUFFEL_BASE_URL: z.string().default(DUFFEL_DEFAULT_URL),
   FLIGHT_BOOKING_ENABLED: z.enum(["0", "1"]).default("0"),
+  /** Allegro's offer search for find_products (decision 2026-11-29-doddy-does-more-on-his-own). Off until the owner sets both. */
+  ALLEGRO_CLIENT_ID: z.string().optional(),
+  ALLEGRO_CLIENT_SECRET: z.string().optional(),
+  ALLEGRO_ENVIRONMENT: z.enum(["production", "sandbox"]).default("production"),
   DODDY_PAYMENTS_WALLET: z.enum(["none", "coinbase_cdp"]).default("none"),
   DODDY_PAYMENTS_NETWORK: z.enum(NETWORK_IDS).default("base-sepolia"),
   DODDY_PAYMENTS_MAX_PER_PAYMENT_USDC: z.string().default("0.25"),
@@ -686,6 +692,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     duffelBaseUrl: httpsOrigin("DUFFEL_BASE_URL", e.DUFFEL_BASE_URL) ?? DUFFEL_DEFAULT_URL,
     bookingEnabled: e.FLIGHT_BOOKING_ENABLED === "1",
   };
+  const allegroId = e.DODDY_MODE === "live" ? (e.ALLEGRO_CLIENT_ID ?? "").trim() : "";
+  const allegroSecret = e.DODDY_MODE === "live" ? (e.ALLEGRO_CLIENT_SECRET ?? "").trim() : "";
+  if ((allegroId === "") !== (allegroSecret === "")) problems.push("ALLEGRO_CLIENT_ID and ALLEGRO_CLIENT_SECRET are set together or not at all");
+  const allegro = allegroId !== "" && allegroSecret !== "" ? { clientId: allegroId, clientSecret: allegroSecret, environment: e.ALLEGRO_ENVIRONMENT } : null;
+
 
   // Claude (ADR-564). Live mode only; mock mode answers with offline demo text.
   const claudeKey = e.DODDY_MODE === "live" ? (e.ANTHROPIC_API_KEY ?? "").trim() : "";
@@ -793,6 +804,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     toolkits,
     monid,
     flights,
+    allegro,
     payments,
     web,
     trustProxy: e.DODDY_TRUST_PROXY === "1",
