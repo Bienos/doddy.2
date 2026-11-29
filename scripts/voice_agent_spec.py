@@ -117,8 +117,12 @@ RUNS_NOW_OWN_CHANGES = {"save_memory", "create_reminder", "add_ingredients", "op
 # Calls to the user's own verified number run as asked (owner, 25 Nov 2026, decision 2026-11-25-doddy-acts-without-asking;
 # AskFirst.ownPhoneCallsAtOnce in DoddyCore). The server checks consent, the number and its limits again.
 RUNS_NOW_OWN_PHONE_CALLS = {"call_me_now", "call_me_later"}
+# Background work starts when asked (owner, 29 Nov 2026, decision 2026-11-29-doddy-does-more-on-his-own;
+# AskFirst.backgroundWorkAtOnce in DoddyCore): it reads the web and makes files within the server's limits, and never
+# buys, books or sends. The app still approves exactly what was asked by its digest.
+RUNS_NOW_BACKGROUND_WORK = {"hand_over_errand", "make_something"}
 RUNS_NOW = (PUBLIC_LOOKUPS | RUNS_NOW_MODES | RUNS_NOW_OWN_TEXT | RUNS_NOW_OWN_LOOKS | RUNS_NOW_SMALL_ACTIONS
-            | RUNS_NOW_SERVER_READS | RUNS_NOW_OWN_CHANGES | RUNS_NOW_OWN_PHONE_CALLS)
+            | RUNS_NOW_SERVER_READS | RUNS_NOW_OWN_CHANGES | RUNS_NOW_OWN_PHONE_CALLS | RUNS_NOW_BACKGROUND_WORK)
 APP_INSTRUCTIONS = SPEC / "instructions.md"
 
 
@@ -388,7 +392,7 @@ def check_app(tools, sources=APP_SOURCES):
         if (x.get("ask") == "tap") != (name in TAP_ONLY):
             errors.append(f"tool {name}: only money and bookings ({', '.join(sorted(TAP_ONLY))}) are 'tap'; every other card is 'yes_or_tap' (decision 2026-11-14-spoken-yes-and-fewer-cards)")
         if runs_now and name not in RUNS_NOW:
-            errors.append(f"tool {name}: only the public lookups, translator start/stop, text_me, calls to the user's own phone, looks at the user's own things and Doddy's own small actions may run without asking (ADR-575, ADR-619, decisions 2026-11-09-restaurant-calls-one-tap and 2026-11-11-asked-for-runs-at-once); a tool that changes, sends, deletes, calls or pays keeps its card")
+            errors.append(f"tool {name}: only the public lookups, translator start/stop, text_me, calls to the user's own phone, looks at the user's own things and Doddy's own small actions may run without asking (ADR-575, ADR-619, decisions 2026-11-09-restaurant-calls-one-tap, 2026-11-11-asked-for-runs-at-once and 2026-11-29-doddy-does-more-on-his-own); a tool that changes, sends, deletes, calls or pays keeps its card")
         if not runs_now and name in RUNS_NOW:
             errors.append(f"tool {name}: runs at once in the app (decision 2026-11-11-asked-for-runs-at-once), so x_doddy.ask must be 'runs_now'")
         if runs_now and name in RUNS_NOW_OWN_TEXT and x.get("runs_on") != "phone":

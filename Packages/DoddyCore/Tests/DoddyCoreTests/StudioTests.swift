@@ -363,9 +363,15 @@ final class StudioTests: XCTestCase {
     // MARK: Ask first (ASK-01, ADR-740; a spoken yes or a tap since decision 2026-11-14-spoken-yes-and-fewer-cards,
     // replacing ADR-742's tap only) and the voice tool
 
-    func testTheCardShowsTheWholeJobWhereItGoesAndTakesAYesOrATap() {
-        let need = AskFirst.need(for: .makeSomething(fullJob))
-        XCTAssertEqual(need, .yesFirst(AskCard(
+    func testTheCardShowsTheWholeJobWhereItGoesAndTheJobStartsAtOnce() {
+        // At once by voice since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own), after outside text too;
+        // the card's words stay exact for Studio's own screen.
+        XCTAssertEqual(AskFirst.need(for: .makeSomething(fullJob)), .runsNow)
+        var afterAPage = OutsideContentSession()
+        afterAPage.noteRun(of: "web_search")
+        XCTAssertEqual(AskFirst.need(for: .makeSomething(fullJob), in: afterAPage), .runsNow)
+        XCTAssertEqual(ConfirmationTiers.tier(for: VoiceToolName.makeSomething, outsideContentSeen: true), .atOnce)
+        XCTAssertEqual(StudioAsk.card(fullJob), AskCard(
             title: "Make this with Doddy?",
             lines: [
                 "Research “Heat pumps \"in\" Poland\\2026” on the web and make a research brief (PDF) and an infographic.",
@@ -376,16 +382,7 @@ final class StudioTests: XCTestCase {
                 "Your topic goes to Anthropic (Claude), which searches the web and makes the files. Anthropic keeps this work under its normal retention: code execution isn't zero-retention.",
                 "It takes a few minutes. Nothing is published or sent anywhere.",
             ],
-            confirmLabel: "Allow", declineLabel: "Not now")))
-        XCTAssertFalse(AskFirst.needsTap(need), "the person's own spoken yes after the card starts it (owner, 14 Nov 2026)")
-        // Once text from the web is in the conversation the same card is still shown, word for word, and the person's own
-        // yes or a tap starts the job (owner, 15 Nov 2026, option 2).
-        var afterAPage = OutsideContentSession()
-        afterAPage.noteRun(of: "web_search")
-        let needAfterAPage = AskFirst.need(for: .makeSomething(fullJob), in: afterAPage)
-        XCTAssertEqual(needAfterAPage, need, "the same card after a page")
-        XCTAssertFalse(AskFirst.needsTap(needAfterAPage))
-        XCTAssertEqual(ConfirmationTiers.tier(for: VoiceToolName.makeSomething, outsideContentSeen: true), .spokenYes)
+            confirmLabel: "Allow", declineLabel: "Not now"))
         let polish = StudioAsk.card(job)
         XCTAssertEqual(polish.title, "Przygotować to z Doddym?")
         XCTAssertEqual(polish.lines.first, "Doddy poszuka w sieci informacji o „Pompy ciepła w polskich domach” i przygotuje raport (PDF) oraz infografikę.")
@@ -394,9 +391,9 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(polish.confirmLabel, "Zezwól")
         XCTAssertEqual(polish.declineLabel, "Nie teraz")
         XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.makeSomething)?.effect, .handoff)
-        XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.makeSomething)?.approval, .card)
+        XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.makeSomething)?.approval, .runsNow)
         XCTAssertNil(VoiceConnection.serving(VoiceToolName.makeSomething))
-        XCTAssertFalse(AskFirst.publicLookups.contains(VoiceToolName.makeSomething), "never runs without asking")
+        XCTAssertFalse(AskFirst.publicLookups.contains(VoiceToolName.makeSomething), "background work, not a lookup")
     }
 
     func testOneYesRunsTheJobOnceAndOnlyThatJob() {

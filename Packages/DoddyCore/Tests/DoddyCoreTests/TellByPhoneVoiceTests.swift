@@ -67,9 +67,9 @@ final class TellByPhoneVoiceTests: XCTestCase {
         XCTAssertEqual(ask.places[0].source, .places)
     }
 
-    func testTheCallAsksForTheStrongPhraseAndAfterOutsideTextATap() {
+    func testTheCallAsksForTheStrongPhraseAlsoAfterOutsideText() {
         XCTAssertEqual(ConfirmationTiers.tier(for: VoiceToolName.tellByPhone), .strongSpokenYes)
-        XCTAssertEqual(ConfirmationTiers.tier(for: VoiceToolName.tellByPhone, outsideContentSeen: true), .tapOnly)
+        XCTAssertEqual(ConfirmationTiers.tier(for: VoiceToolName.tellByPhone, outsideContentSeen: true), .strongSpokenYes)
         XCTAssertEqual(ConfirmationTiers.specAsk(for: VoiceToolName.tellByPhone), .strongYesOrTap)
         let request = VoiceToolRequest.tellByPhone(name: "Marek", message: "Spóźnię się o godzinę")
         XCTAssertEqual(ConfirmationTiers.strongAction(for: request, toolName: VoiceToolName.tellByPhone), .call)

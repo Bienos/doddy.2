@@ -111,8 +111,9 @@ final class AskFirstTests: XCTestCase {
         let yesOrTap: [VoiceToolRequest] = [
             removeMilk,
             .parkingSpot(.clear),
-            .handOverErrand(ErrandDraft(words: "find a flight", brief: "A flight to Rome", title: "Rome")),
         ]
+        // A task handed over runs at once since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own).
+        XCTAssertEqual(AskFirst.need(for: .handOverErrand(ErrandDraft(words: "find a flight", brief: "A flight to Rome", title: "Rome"))), .runsNow)
         for request in yesOrTap {
             for polish in [false, true] {
                 let need = AskFirst.need(for: request, polish: polish)
@@ -193,7 +194,7 @@ final class AskFirstTests: XCTestCase {
         XCTAssertEqual(
             specRunsNow,
             AskFirst.publicLookups.union(AskFirst.ownLooks).union(AskFirst.ownSmallActions).union(AskFirst.ownChangesAtOnce)
-                .union(AskFirst.ownPhoneCallsAtOnce).union(OwnThingsVoice.atOnceTools).union(AppControlVoice.atOnceTools)
+                .union(AskFirst.ownPhoneCallsAtOnce).union(OwnThingsVoice.atOnceTools).union(AppControlVoice.atOnceTools).union(AskFirst.backgroundWorkAtOnce)
                 .union([VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe])
                 .union(CloudToolName.all.subtracting(CloudToolName.writes)))
         // The catalog knows the same tools, so "every other tool" is every other tool the app has.
@@ -217,8 +218,13 @@ final class AskFirstTests: XCTestCase {
         }
         // A note runs at once since 14 Nov 2026 (it has Undo; step 2b); these keep their card.
         XCTAssertTrue(AskFirst.runsAtOnce("save_memory"))
-        for name in ["create_calendar_event", "delete_calendar_event", "send_email", "hand_over_errand",
-                     "make_something", "call_places", "remove_from_list"] {
+        // Background work starts at once since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own).
+        for name in ["hand_over_errand", "make_something"] {
+            XCTAssertTrue(AskFirst.runsAtOnce(name), name)
+            XCTAssertEqual(spec.first { $0.name == name }?.ask, .runsNow, name)
+            XCTAssertEqual(ToolCatalog.descriptor(name)?.approval, .runsNow, name)
+        }
+        for name in ["create_calendar_event", "delete_calendar_event", "send_email", "call_places", "remove_from_list"] {
             XCTAssertNotNil(ToolCatalog.descriptor(name), "\(name) is a tool the app has")
             XCTAssertFalse(AskFirst.runsAtOnce(name), "\(name) still shows its card")
             XCTAssertEqual(spec.first { $0.name == name }?.ask, name == "call_places" ? .strongYesOrTap : .yesOrTap, name)

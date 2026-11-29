@@ -524,4 +524,23 @@ describe("errands against real Postgres", { skip: dbSkip }, () => {
     await refuse("UPDATE errands SET state = 'draft' WHERE id = $1"); // a draft with an approval
     await w.app.close();
   });
+
+  // Decision 2026-11-29-doddy-does-more-on-his-own, step 3: with no iPhone to push to, Doddy texts the user's own
+  // verified number himself (with their Texts from Doddy consent), never in quiet hours, and never with the errand's words.
+  test("no push device: the result is told by a text to the user's own consented number, outside quiet hours only", async () => {
+    const w = await world();
+    await db.query("INSERT INTO phone_numbers (account_id, e164, verified_at, sms_consent_at, sms_consent_text_version) VALUES ($1, '+48500100300', now(), now(), 'sms-v1')",
+      [w.accountId]);
+    w.clock.now = new Date("2026-11-20T11:00:00Z"); // 12:00 in Warsaw
+    const day = await handOver(w);
+    assert.equal(await researchNext(w.ctx), day.id);
+    const texts = async (id: string) => (await db.query(
+      "SELECT channel FROM outbound_messages WHERE account_id = $1 AND idempotency_key = $2", [w.accountId, `errand-result-text:${id}`])).rows;
+    assert.deepEqual((await texts(day.id)).map((r) => r.channel), ["sms"]);
+    w.clock.now = new Date("2026-11-20T22:30:00Z"); // 23:30 in Warsaw: quiet hours, nothing is texted
+    const night = await handOver(w);
+    assert.equal(await researchNext(w.ctx), night.id);
+    assert.equal((await texts(night.id)).length, 0);
+    await w.app.close();
+  });
 });

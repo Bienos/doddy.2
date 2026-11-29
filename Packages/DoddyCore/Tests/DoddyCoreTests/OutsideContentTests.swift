@@ -381,7 +381,6 @@ final class OutsideContentTests: XCTestCase {
         let asking: [VoiceToolRequest] = [
             .removeFromList(ListVoiceRequest(list: "Family", items: ["milk"])),
             .saveMemory(text: "x"),
-            .handOverErrand(ErrandDraft(words: "find a flight", brief: "A flight to Rome", title: "Rome")),
             cloud(CloudToolName.draftEmail),
             cloud(CloudToolName.sendEmail),
             .unsupported(name: "x"),
@@ -398,7 +397,9 @@ final class OutsideContentTests: XCTestCase {
         }
         // A card that asks is still shown after outside text: it never turns into running at once.
         guard case .yesFirst = AskFirst.need(for: asking[0], in: afterEmail()) else { return XCTFail("removing still asks") }
-        guard case .yesFirst = AskFirst.need(for: asking[2], in: afterEmail()) else { return XCTFail("a task still asks") }
+        // A task handed over starts at once since 29 Nov 2026, also after an email: it only reads the web.
+        let task = VoiceToolRequest.handOverErrand(ErrandDraft(words: "find a flight", brief: "A flight to Rome", title: "Rome"))
+        XCTAssertEqual(AskFirst.need(for: task, in: afterEmail()), .runsNow)
         XCTAssertEqual(AskFirst.need(for: cloud(CloudToolName.sendEmail), in: afterEmail()), .serverCard(isWrite: true))
     }
 

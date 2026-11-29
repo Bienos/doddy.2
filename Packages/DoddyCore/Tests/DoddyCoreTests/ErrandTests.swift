@@ -403,10 +403,12 @@ final class ErrandTests: XCTestCase {
     /// Handing a task over shows its card (ADR-716; the card's text is also tested in ErrandLinkTests), and a tap or
     /// the person's own spoken yes answers it since decision 2026-11-14-spoken-yes-and-fewer-cards. Checking what a
     /// task found runs at once since decision 2026-11-11-asked-for-runs-at-once.
-    func testHandingOverShowsItsCardAndCheckingRunsAtOnce() {
+    func testHandingOverAndCheckingRunAtOnce() {
+        // At once since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own); the card's builder stays for the
+        // Tasks screen's typed hand-over, word for word.
         let handOver = AskFirst.need(for: .handOverErrand(draft))
-        guard case .yesFirst(let card) = handOver else { return XCTFail("\(handOver)") }
-        XCTAssertEqual(card, ErrandAsk.handOverCard(draft))
+        XCTAssertEqual(handOver, .runsNow)
+        let card = ErrandAsk.handOverCard(draft)
         XCTAssertEqual(card.title, "Hand this to Doddy?")
         XCTAssertTrue(card.lines.contains("Your words, as Doddy will pass them on: \u{201C}\(rome)\u{201D}"))
         XCTAssertTrue(card.lines.contains("Doddy's own note, written by Doddy and not by you: \u{201C}\(draft.brief)\u{201D}"))
@@ -419,7 +421,7 @@ final class ErrandTests: XCTestCase {
         // The check card's builder is still there (no longer shown before a check); its words stay exact.
         XCTAssertEqual(ErrandAsk.checkCard(polish: false), AskCard(title: "Check your tasks?", lines: ["What Doddy found for the tasks you handed over"], confirmLabel: "Yes, check"))
         XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.handOverErrand)?.effect, .handoff)
-        XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.handOverErrand)?.approval, .card)
+        XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.handOverErrand)?.approval, .runsNow)
         XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.checkErrands)?.effect, .lookup)
         XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.checkErrands)?.approval, .runsNow)
         for name in [VoiceToolName.handOverErrand, VoiceToolName.checkErrands] {

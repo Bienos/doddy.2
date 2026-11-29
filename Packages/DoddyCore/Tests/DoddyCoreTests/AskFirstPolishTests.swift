@@ -30,7 +30,6 @@ final class AskFirstPolishTests: XCTestCase {
         [
             .parkingSpot(.clear),
             .removeFromList(list),
-            .handOverErrand(ErrandDraft(words: "znajdź lot", brief: "Lot do Rzymu", title: "Rzym")),
         ]
     }
 

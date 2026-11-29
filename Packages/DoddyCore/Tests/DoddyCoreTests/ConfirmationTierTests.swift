@@ -38,8 +38,13 @@ final class ConfirmationTierTests: XCTestCase {
                      "change_reminder", "delete_reminder", "move_reminders", "cancel_alarm", "remove_from_list",
                      "send_email", "reply_to_email", "forward_email", "trash_email", "send_outlook_email",
                      "call_me_every_morning", "control_home", "run_shortcut", "propose_plan",
-                     "hand_over_errand", "make_something", "add_todoist_task", "create_google_event"] {
+                     "add_todoist_task", "create_google_event"] {
             XCTAssertEqual(ConfirmationTiers.tier(for: tool), .spokenYes, tool)
+        }
+        // Background work starts at once since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own).
+        for tool in ["hand_over_errand", "make_something"] {
+            XCTAssertEqual(ConfirmationTiers.tier(for: tool), .atOnce, tool)
+            XCTAssertEqual(ConfirmationTiers.tier(for: tool, outsideContentSeen: true), .atOnce, tool)
         }
     }
 
@@ -93,7 +98,8 @@ final class ConfirmationTierTests: XCTestCase {
             XCTAssertEqual(ConfirmationTiers.tier(for: money, outsideContentSeen: true), .tapOnly, money)
         }
         for booking in ConfirmationTiers.strongYes {
-            XCTAssertEqual(ConfirmationTiers.tier(for: booking, outsideContentSeen: true), .tapOnly, "after outside text a booking is a tap: \(booking)")
+            XCTAssertEqual(ConfirmationTiers.tier(for: booking, outsideContentSeen: true), .strongSpokenYes,
+                           "owner, 29 Nov 2026: the strong phrase still answers after outside text: \(booking)")
         }
         XCTAssertEqual(ConfirmationTiers.tier(for: "wire_money_somewhere", outsideContentSeen: true), .tapOnly)
     }
