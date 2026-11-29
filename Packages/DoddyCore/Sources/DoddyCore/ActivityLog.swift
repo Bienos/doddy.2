@@ -31,6 +31,8 @@ public enum ActivityApp: String, Codable, CaseIterable, Sendable {
     case screen
     /// A food delivery app opened on a card's tap (decision 2026-11-12-food-by-voice).
     case food
+    /// A shop's search page opened by voice (decision 2026-11-29-doddy-does-more-on-his-own).
+    case shops
 
     public var title: String {
         switch self {
@@ -60,6 +62,7 @@ public enum ActivityApp: String, Codable, CaseIterable, Sendable {
         case .news: "On my radar"
         case .screen: "Your screen"
         case .food: "Food apps"
+        case .shops: "Shops"
         }
     }
 }
@@ -300,6 +303,9 @@ public struct ActivityRequest: Equatable, Sendable {
             // The title is fixed so it has a Polish one; the app and the search go in the detail.
             return ActivityRequest(app: .food, title: "Open a food app",
                                    detail: [handoff.app.name, handoff.search.map { "“\($0)”" }].compactMap { $0 }.joined(separator: " · "), isLookup: false)
+        case .openShop(let handoff):
+            return ActivityRequest(app: .shops, title: "Open a shop",
+                                   detail: "\(handoff.shop.name) · “\(handoff.search)”", isLookup: false)
         case .lookAtScreen:
             // The question can name someone on the screen, so the log keeps only that Doddy looked.
             return ActivityRequest(app: .screen, title: "Looked at your screen", detail: nil, isLookup: true)

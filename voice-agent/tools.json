@@ -476,6 +476,20 @@
     },
     {
       "type": "function",
+      "name": "open_shop",
+      "description": "Runs at once. Opens a shop's own search page with the search filled in, in the shop's app when it is installed: Allegro, Amazon, Ceneo, OLX, Empik or Zalando. Use it when the user wants to look for something in one of these shops themselves ('find me a quiet dishwasher on Allegro', 'otwórz Ceneo z laptopami do 3000 zł'). Pass the shop and the product in the user's words, in a few words (no prices or filters you weren't told). Nothing is bought: the user looks, chooses and pays in the shop themselves; never say anything was ordered. To compare offers across many shops for them, use hand_over_errand with kind 'shopping' instead. Results: 'opened': say in one short line it's open on their screen. 'not opened': say so; if Doddy wasn't on screen, ask them to open Doddy and ask again.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "shop": {"type": "string", "description": "One of: Allegro, Amazon, Ceneo, OLX, Empik, Zalando."},
+          "search": {"type": "string", "description": "What to search for, in the user's words, one line, at most 80 characters."}
+        },
+        "required": ["shop", "search"]
+      },
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 30, "elevenlabs_tool_id": "not_synced"}
+    },
+    {
+      "type": "function",
       "name": "open_food_app",
       "description": "Propose opening a food delivery app so the user can order there: Uber Eats, Wolt, Glovo, Bolt Food or Pyszne.pl. Use it when the user wants food delivered ('find me sushi and open Wolt', 'zamów mi pizzę'). First, if they want a suggestion, find a place with find_places or web_search and say it in one short line; then call this with the app the user named (ask which app, in a few words, only if they named none) and, in search, the restaurant or dish they should look for there. If a search result gave an 'order page' for the restaurant on that app, pass its exact address as page and the app opens on the restaurant's own page. Nothing is ordered by you: the user chooses, pays and orders in the app. Never say you ordered, booked or paid. Never state a price, menu or delivery time unless a tool result gave it. The result starts with 'opened' (the app opened) or 'declined'. It opens the food app at once while Doddy is on screen, with no card and no question (when Doddy isn't on screen the app shows a card instead, and the user's yes or a tap opens it): don't ask first, and say what opened only from the result.",
       "parameters": {

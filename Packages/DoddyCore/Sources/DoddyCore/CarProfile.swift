@@ -94,7 +94,7 @@ public enum CarProfile {
              .pauseResume, .openTrainingPlan, .checkOff:
             return .refuse(reason: "This shows on the iPhone's screen, so it waits until the user isn't driving.")
         case .leaveBy, .createCalendarEvent, .createReminder, .remindAboutNote, .addIngredients, .undoLast,
-             .setTimer, .setAlarm, .cancelAlarm, .openMap, .openFoodApp, .runShortcut, .draftMessage, .callContact, .makePresentation, .openCamera, .controlHome, .startTranslator,
+             .setTimer, .setAlarm, .cancelAlarm, .openMap, .openFoodApp, .openShop, .runShortcut, .draftMessage, .callContact, .makePresentation, .openCamera, .controlHome, .startTranslator,
              .stopTranslator, .removeFromList, .createList, .changeCalendarEvent, .changeReminder,
              .deleteCalendarEvent, .deleteReminder, .deleteCalendarEvents, .moveReminders, .cancelNoteReminder, .deleteTask:
             return .refuse(reason: "This needs a tap on a card on the iPhone, so it waits until the user isn't driving.")

@@ -176,6 +176,7 @@ extension AskFirst {
         case .handOverErrand: tool = VoiceToolName.handOverErrand
         case .makeSomething: tool = VoiceToolName.makeSomething
         case .openFoodApp: tool = VoiceToolName.openFoodApp
+        case .openShop: tool = VoiceToolName.openShop
         default: return nil
         }
         return ConfirmationTiers.tier(for: tool, outsideContentSeen: outsideContentSeen)

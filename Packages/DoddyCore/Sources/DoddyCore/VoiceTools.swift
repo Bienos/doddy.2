@@ -15,6 +15,8 @@ public enum VoiceToolName {
     public static let openMap = "open_map"
     /// Opens a food delivery app after a card (decision 2026-11-12-food-by-voice).
     public static let openFoodApp = "open_food_app"
+    /// A shop's own search page, filled in (decision 2026-11-29-doddy-does-more-on-his-own, step 5).
+    public static let openShop = "open_shop"
     public static let runShortcut = "run_shortcut"
     public static let draftMessage = "draft_message"
     /// Opens the iPhone's own call screen for one contact; the person taps Call (owner, 25 Nov 2026: "jesteś w stanie
@@ -337,6 +339,7 @@ public enum VoiceToolRequest: Equatable, Sendable {
     /// A food delivery app (`FoodApps.all`), after a card with what to search for there (decision
     /// 2026-11-12-food-by-voice). Nothing is ordered; the person orders in the app.
     case openFoodApp(FoodHandoff)
+    case openShop(ShopHandoff)
     /// One picture of the screen the person shares with Doddy, read by Claude for their question, after a yes
     /// (decision 2026-11-09-doddy-looks-at-the-screen).
     case lookAtScreen(question: String)
@@ -558,6 +561,11 @@ public enum VoiceToolRequest: Equatable, Sendable {
         case VoiceToolName.openFoodApp:
             switch FoodHandoff.parse(app: args.text("app"), search: args.text("search"), page: args.text("page")) {
             case .success(let handoff): return .openFoodApp(handoff)
+            case .failure(let refusal): return .invalid(name: name, reason: refusal.reason)
+            }
+        case VoiceToolName.openShop:
+            switch ShopHandoff.parse(shop: args.text("shop"), search: args.text("search")) {
+            case .success(let handoff): return .openShop(handoff)
             case .failure(let refusal): return .invalid(name: name, reason: refusal.reason)
             }
         case VoiceToolName.lookAtScreen:

@@ -148,7 +148,7 @@ public enum AskFirst {
     /// card until it has an Undo (step 2c).
     public static let ownChangesAtOnce: Set<String> = [
         VoiceToolName.saveMemory, VoiceToolName.createReminder, VoiceToolName.addIngredients, VoiceToolName.openMap,
-        VoiceToolName.openCamera, VoiceToolName.openFoodApp, VoiceToolName.lostWallet, VoiceToolName.draftMessage, VoiceToolName.callContact,
+        VoiceToolName.openCamera, VoiceToolName.openFoodApp, VoiceToolName.openShop, VoiceToolName.lostWallet, VoiceToolName.draftMessage, VoiceToolName.callContact,
         VoiceToolName.draftBlikTransfer, VoiceToolName.draftInvoice, VoiceToolName.makePresentation,
         // Step 2c: Undo stops the timer while it counts down, and turns the alarm off while the iPhone has it.
         VoiceToolName.setTimer, VoiceToolName.setAlarm,
@@ -176,6 +176,7 @@ public enum AskFirst {
     /// their card stays, answered by a tap or a spoken yes.
     public static let opensSomethingElse: Set<String> = [
         VoiceToolName.openMap, VoiceToolName.openCamera, VoiceToolName.draftMessage, VoiceToolName.callContact, VoiceToolName.openFoodApp,
+        VoiceToolName.openShop,
     ]
 
     /// Doddy's own small things that run at once since 11 Nov 2026: each is undone in one step (stop, untick,
@@ -285,6 +286,10 @@ public enum AskFirst {
             return .runsNow
         // Opening a food app hands the person over to it (decision 2026-11-12-food-by-voice): the card names the app
         // and the search. Nothing is ordered here.
+        case .openShop:
+            // Opens a shop's search, filled in (29 Nov 2026); nothing is bought. Like a food app, the controller keeps
+            // a card while Doddy isn't on screen.
+            return .runsNow
         case .openFoodApp:
             // Since 14 Nov 2026 (step 2b) it opens when asked; the controller keeps its card while Doddy isn't on screen.
             return .runsNow

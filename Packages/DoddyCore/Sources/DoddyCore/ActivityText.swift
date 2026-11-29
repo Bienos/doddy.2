@@ -32,6 +32,7 @@ extension ActivityApp {
         case .news: return "Na radarze"
         case .screen: return "Twój ekran"
         case .food: return "Aplikacje z jedzeniem"
+        case .shops: return "Sklepy"
         }
     }
 }
@@ -78,6 +79,7 @@ public enum ActivityText {
         "Looked through photos": "Przejrzano zdjęcia",
         "Open the camera": "Otwórz aparat",
         "Open a food app": "Otwórz aplikację z jedzeniem",
+        "Open a shop": "Otwórz sklep",
         "Looked at your screen": "Zerknięto na ekran",
         "Control the home": "Steruj domem",
         "Open the training plan": "Otwórz plan treningowy",
