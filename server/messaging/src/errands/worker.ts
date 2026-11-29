@@ -11,7 +11,8 @@
 import type pg from "pg";
 import { sameBytes } from "../crypto.js";
 import { inTransaction } from "../db.js";
-import { canPush, enqueue } from "../outbox.js";
+import { canPush, enqueue, SmsDailyLimit, smsNumber } from "../outbox.js";
+import { DEFAULT_TIME_ZONE, inQuietHours } from "../quietHours.js";
 import { resultAad, type ErrandContext } from "./context.js";
 import type { ResearchOutcome } from "./researcher.js";
 import { contentDigest, resultDigest, resultJson } from "./schema.js";
@@ -145,9 +146,30 @@ export async function runClaimed(ctx: ErrandContext, e: Claimed, shutdown?: Abor
 
 const noStats = (model = "unknown") => ({ usage: { inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0 }, searches: 0, fetches: 0, model });
 
+export const TEXT_FALLBACK = {
+  done: { pl: "Doddy: gotowe. Wynik czeka w Wiadomościach w aplikacji.", en: "Doddy: done. The result is waiting in Messages in the app." },
+  failed: { pl: "Doddy: nie udało się dokończyć sprawy. Szczegóły w aplikacji.", en: "Doddy couldn't finish a task. Details are in the app." },
+} as const;
+
+/**
+ * Doddy tells the user himself when a task ends (decision 2026-11-29-doddy-does-more-on-his-own, step 3): a push when
+ * the iPhone can get one; otherwise a text to the user's own verified number, only with their Texts from Doddy consent
+ * and no STOP (`smsNumber`), never in quiet hours (the result waits in the app), and within the daily text caps. Neither
+ * carries words from the errand.
+ */
 async function push(c: pg.PoolClient, ctx: ErrandContext, accountId: string, id: string, kind: "done" | "failed", language: string, now: Date) {
   if (ctx.push && await canPush(c, accountId)) {
     await enqueue(c, accountId, ["push"], pushText(kind, language), now, `errand-result:${id}`, { cipher: ctx.cipher });
+    return;
+  }
+  if (inQuietHours(now, DEFAULT_TIME_ZONE) || !(await smsNumber(c, accountId))) return;
+  const text = language === "pl" ? TEXT_FALLBACK[kind].pl : TEXT_FALLBACK[kind].en;
+  try {
+    await enqueue(c, accountId, ["sms"], text, now, `errand-result-text:${id}`, { cipher: ctx.cipher });
+  } catch (err) {
+    // At the daily cap the result still waits in the app; the errand itself is finished.
+    if (!(err instanceof SmsDailyLimit)) throw err;
+    ctx.log("errand: result text over the daily cap", { errandId: id });
   }
 }
 

@@ -196,8 +196,15 @@ public enum AskFirst {
     /// above, every read through Doddy's server (an online account, Claude), translator start and stop, and a text
     /// to the user's own number. `voice-agent/tools.json` says `ask: runs_now` for exactly these. This is the baseline:
     /// `OutsideContentRule.guardedTools` among them can still ask in a conversation (`need(for:in:)`).
+    /// Work Doddy carries on with after the conversation (owner, 29 Nov 2026: "he could also keep working after the
+    /// conversation", decision 2026-11-29-doddy-does-more-on-his-own): a task handed over and a Studio job start as soon
+    /// as they're asked, with no card. Each reads the web and makes things within the server's limits; nothing it does
+    /// buys, books or sends (the researcher has no tool for that), and `cancel_task` stops it in one step.
+    public static let backgroundWorkAtOnce: Set<String> = [VoiceToolName.handOverErrand, VoiceToolName.makeSomething]
+
     public static func runsAtOnce(_ name: String) -> Bool {
         if publicLookups.contains(name) || ownLooks.contains(name) || ownSmallActions.contains(name) || ownChangesAtOnce.contains(name)
+            || backgroundWorkAtOnce.contains(name)
             || ownPhoneCallsAtOnce.contains(name) || OwnThingsVoice.atOnceTools.contains(name) || AppControlVoice.atOnceTools.contains(name) {
             return true
         }
@@ -271,14 +278,11 @@ public enum AskFirst {
         // Each of these shows its card with exactly what will happen, and a tap or the user's own spoken yes said after
         // the card appeared runs it (decision 2026-11-14-spoken-yes-and-fewer-cards, replacing ADR-716's and ADR-742's
         // tap only). Once text from outside is in the conversation, `need(for:in:)` makes each a tap again.
-        case .handOverErrand(let draft):
-            // Reads the web and changes nothing on the iPhone (ADR-570); the text goes to a server that opens what it
-            // names, so the card shows whose each text is, in full.
-            return .yesFirst(ErrandAsk.handOverCard(draft, polish: polish))
-        case .makeSomething(let job):
-            // ADR-740: web research and files made in Anthropic's container, paid from Doddy's account within the
-            // server's limits; it sends the user's words to Anthropic. The card shows the whole job.
-            return .yesFirst(StudioAsk.card(job))
+        case .handOverErrand, .makeSomething:
+            // Since 29 Nov 2026 (`backgroundWorkAtOnce`): at once, no card. A task reads the web and changes nothing on
+            // the iPhone (ADR-570); a Studio job researches and makes files within the server's limits (ADR-740). The
+            // app still creates each on the server and approves it with the digest of exactly what was asked.
+            return .runsNow
         // Opening a food app hands the person over to it (decision 2026-11-12-food-by-voice): the card names the app
         // and the search. Nothing is ordered here.
         case .openFoodApp:

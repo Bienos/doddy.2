@@ -2897,7 +2897,11 @@ final class VoiceSessionController {
             Task { await sendToAgent(FirstConversationPrompt.appMessage) }
         }
         if fromUser { firstConversationNeedsTour = false }
-        if fromUser { Task { await spokenAnswer(text) } }
+        if fromUser {
+            // Read now, before the task runs: whether Doddy's own voice was playing when these words were heard.
+            let heardWhileDoddySpoke = phase == .speaking
+            Task { await spokenAnswer(text, heardWhileDoddySpoke: heardWhileDoddySpoke) }
+        }
         if !fromUser, let question = noteQuestion {
             noteQuestion = nil
             Task { await sendToAgent(question) }
@@ -3796,10 +3800,9 @@ final class VoiceSessionController {
             endTranslator()
             await reply(call.toolCallId, VoiceToolReply.translatorStopped)
         case .handOverErrand(let draft):
-            // ADR-570: after the user's tap on the ask card above (a spoken yes can't start it, ADR-716),
-            // the app creates the task on Doddy's server and approves it with the digest of exactly
-            // the words and note on that card. That one tap covers every look-up of this task; it is
-            // never approved twice.
+            // ADR-570, and since 29 Nov 2026 at once (decision 2026-11-29-doddy-does-more-on-his-own): the app
+            // creates the task on Doddy's server and approves it with the digest of exactly the words and note
+            // asked for. That one approval covers every look-up of this task; it is never approved twice.
             if let issue = draft.validationIssues().first {
                 await reply(call.toolCallId, VoiceToolReply.failed(issue.reason), isError: true)
                 return
@@ -3808,10 +3811,9 @@ final class VoiceSessionController {
         case .checkErrands(let about):
             await reply(call.toolCallId, await ErrandsModel.shared.agentReply(about: about))
         case .makeSomething(let job):
-            // ADR-740: after the user's tap on the ask card above (a spoken yes can't start it, ADR-742),
-            // the app creates the job on Doddy's server and approves it with the digest of that job. That
-            // one tap covers its web look-ups and making its files, within the server's dollar limits;
-            // it is never approved twice.
+            // ADR-740, and since 29 Nov 2026 at once: the app creates the job on Doddy's server and approves it
+            // with the digest of that job. That one approval covers its web look-ups and making its files, within
+            // the server's dollar limits; it is never approved twice.
             if let issue = job.validationIssues().first {
                 await reply(call.toolCallId, VoiceToolReply.failed(issue.reason), isError: true)
                 return
@@ -4711,14 +4713,18 @@ final class VoiceSessionController {
     /// The user's own words while a card is up (decision 2026-11-14-spoken-yes-and-fewer-cards, replacing "a change
     /// never runs on words"). A short, clear yes (`SpokenYes`), said at least a second after the card appeared and
     /// while it still waits, runs exactly what the card shows, as its button would, unless the tool is tap only
-    /// (money, bookings, anything unclassified, and every change once text from outside is in this conversation) or
+    /// (paying for a page and anything unclassified) or
     /// the card waits for the person to choose something on it (`SpokenConfirmation`). Anything else leaves the card
     /// up for a tap. Only the user's own transcribed words reach here; the agent's, a tool's or a page's never do.
-    private func spokenAnswer(_ text: String) async {
+    /// `heardWhileDoddySpoke`: Doddy's voice was playing when the words came in; for money, bookings and calls, and for
+    /// every card after outside text, they could be his own voice coming back, so they run nothing (decision
+    /// 2026-11-29-doddy-does-more-on-his-own, `SpokenConfirmation`).
+    private func spokenAnswer(_ text: String, heardWhileDoddySpoke: Bool = false) async {
         guard let action = pendingAction, let shownAt = pendingShownAt, let tier = confirmationTier(of: action) else { return }
         let now = Date()
         guard SpokenConfirmation.runs(text, tier: tier, cardShownAt: shownAt, now: now, waitsForAChoice: action.waitsForAChoice,
-                                      action: strongAction(of: action)) else { return }
+                                      action: strongAction(of: action), heardWhileDoddySpoke: heardWhileDoddySpoke,
+                                      outsideContentSeen: outsideContent.outsideContentSeen) else { return }
         switch action {
         case .ask(let id, _, let needsTap, _, _):
             // AskFirst's own card keeps the ledger's contract: one yes, for exactly this request, used once. An ask

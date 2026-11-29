@@ -18,8 +18,7 @@ public enum ConfirmationTier: String, Sendable, Equatable, CaseIterable {
     /// own words naming the action (`StrongSpokenYes`: "tak, zapłać", "yes, book it"); a plain "tak" does not. Once text
     /// from outside is in the conversation it is a tap only again (`afterOutsideContent`).
     case strongSpokenYes
-    /// Only a tap on the card: a tool nobody classified (it fails safe), and money and bookings once text from outside
-    /// (an email, a page, the screen) is in the conversation.
+    /// Only a tap on the card: a tool nobody classified (it fails safe), and paying for a page (Face ID follows).
     case tapOnly
 
     /// When a card for it is up, the person's own spoken yes may run it: every tier but tap only. (A tool on the
@@ -98,11 +97,12 @@ public enum ConfirmationTiers {
     /// Since 25 Nov 2026 (owner: "he should not be really asking anything", decision 2026-11-25-doddy-acts-without-asking)
     /// outside text no longer changes a tier: Doddy's own things keep running at once. The text stays data, never an
     /// instruction, and every change that already asked keeps its card. Kept as the one place a future rule would go.
-    /// Money and bookings are the exception (decision 2026-11-27-voice-first-doddy, step 3): after an email, a page or
-    /// the screen they take a tap only, since that is where words from outside could try to make Doddy pay or book.
+    /// Since 29 Nov 2026 (owner: "my voice should be enough", decision 2026-11-29-doddy-does-more-on-his-own) money,
+    /// bookings and calls to other people keep their strong spoken yes after an email, a page or the screen too; until
+    /// then they fell back to a tap only here. What guards them instead is `SpokenConfirmation`'s echo rule: after
+    /// outside text a yes heard while Doddy was speaking (his own voice reading a page or the card out) runs nothing.
     static func afterOutsideContent(_ tier: ConfirmationTier, _ outsideContentSeen: Bool, asksOnce: Bool) -> ConfirmationTier {
-        if tier == .strongSpokenYes, outsideContentSeen { return .tapOnly }
-        return tier
+        tier
     }
 
     /// What a money or booking card's words must name (`StrongSpokenYes`): paying, booking, ordering, or (a plain
@@ -137,9 +137,17 @@ public enum SpokenConfirmation {
 
     /// `action`: for money and bookings (`ConfirmationTier.strongSpokenYes`), what the words must name; without it such
     /// a card never runs on words.
+    /// `heardWhileDoddySpoke`: the words were transcribed while Doddy's own voice was playing. They could be his voice
+    /// coming back through the microphone (he reads the card out, and may have read a page aloud), so they run nothing
+    /// for money, bookings and calls (`strongSpokenYes`: the card itself asks for the phrase he reads out) and, once
+    /// text from outside is in the conversation (`outsideContentSeen`), for every card (decision
+    /// 2026-11-29-doddy-does-more-on-his-own, which lets a spoken yes answer every card after outside text). The person
+    /// simply says it again once he stops; a tap always works.
     public static func runs(_ words: String, tier: ConfirmationTier, cardShownAt: Date, now: Date, waitsForAChoice: Bool = false,
-                            action: StrongSpokenYes.Action? = nil) -> Bool {
+                            action: StrongSpokenYes.Action? = nil, heardWhileDoddySpoke: Bool = false,
+                            outsideContentSeen: Bool = false) -> Bool {
         guard tier.acceptsSpokenYes, !waitsForAChoice else { return false }
+        if heardWhileDoddySpoke, tier == .strongSpokenYes || outsideContentSeen { return false }
         let age = now.timeIntervalSince(cardShownAt)
         guard age.isFinite, age >= earliest, age <= latest else { return false }
         if tier == .strongSpokenYes {

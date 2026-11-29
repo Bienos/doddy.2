@@ -86,6 +86,19 @@ final class SpokenConfirmationTests: XCTestCase {
         }
     }
 
+    /// Decision 2026-11-29-doddy-does-more-on-his-own: after outside text a yes heard while Doddy's voice was playing
+    /// could be his own voice reading a page or the card aloud, so it runs nothing; said again once he stops, it runs.
+    func testAfterOutsideTextAYesHeardWhileDoddySpokeRunsNothing() {
+        let tier = ConfirmationTiers.tier(for: "send_email", outsideContentSeen: true)
+        let at = shown.addingTimeInterval(4)
+        XCTAssertFalse(SpokenConfirmation.runs("tak", tier: tier, cardShownAt: shown, now: at, heardWhileDoddySpoke: true,
+                                               outsideContentSeen: true))
+        XCTAssertTrue(SpokenConfirmation.runs("tak", tier: tier, cardShownAt: shown, now: at, heardWhileDoddySpoke: false,
+                                              outsideContentSeen: true))
+        XCTAssertTrue(SpokenConfirmation.runs("tak", tier: tier, cardShownAt: shown, now: at, heardWhileDoddySpoke: true),
+                      "without outside text a quick yes over Doddy's read-out still runs, as before")
+    }
+
     func testACardWaitingForThePersonToChooseNeedsATap() {
         // Several places Maps found for a note's reminder: "tak" doesn't say which one.
         XCTAssertFalse(runs("tak", waitsForAChoice: true))
@@ -137,9 +150,8 @@ final class SpokenConfirmationTests: XCTestCase {
     private let removeMilk = VoiceToolRequest.removeFromList(ListVoiceRequest(list: "Zakupy", items: ["mleko"]))
     private var asks: [(String, VoiceToolRequest)] {
         [("remove_from_list", removeMilk),
-         ("parking_spot", .parkingSpot(.clear)),
-         ("hand_over_errand", .handOverErrand(ErrandDraft(words: "znajdź lot do Rzymu", brief: "Lot do Rzymu", title: "Rzym"))),
-         ("make_something", .makeSomething(StudioJob(topic: "Pompy ciepła")))]
+         ("parking_spot", .parkingSpot(.clear))]
+        // A task handed over and a Studio job start at once since 29 Nov 2026 (`AskFirst.backgroundWorkAtOnce`).
         // Opening a food app has no card of AskFirst's since step 2b: it opens when asked (`AtOnceOwnChangesTests`).
     }
 

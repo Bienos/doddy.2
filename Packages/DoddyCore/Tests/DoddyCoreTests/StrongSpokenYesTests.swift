@@ -40,9 +40,21 @@ final class StrongSpokenYesTests: XCTestCase {
         XCTAssertEqual(ConfirmationTiers.specAsk(for: "pay_for_page"), .tap)
     }
 
-    func testAfterOutsideTextOnlyATapBooks() {
-        XCTAssertEqual(ConfirmationTiers.tier(for: "call_places", outsideContentSeen: true), .tapOnly)
-        XCTAssertEqual(ConfirmationTiers.tier(for: "book_flight", outsideContentSeen: true), .tapOnly)
+    /// Owner, 29 Nov 2026 ("my voice should be enough"): the phrase still books after outside text, but never when it
+    /// was heard while Doddy was speaking, since it could be his own voice reading the card out.
+    func testAfterOutsideTextThePhraseBooksUnlessHeardWhileDoddySpoke() {
+        XCTAssertEqual(ConfirmationTiers.tier(for: "call_places", outsideContentSeen: true), .strongSpokenYes)
+        XCTAssertEqual(ConfirmationTiers.tier(for: "book_flight", outsideContentSeen: true), .strongSpokenYes)
+        let shown = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(SpokenConfirmation.runs("tak, zarezerwuj", tier: .strongSpokenYes, cardShownAt: shown, now: shown + 5,
+                                              action: .book, outsideContentSeen: true))
+        XCTAssertFalse(SpokenConfirmation.runs("tak, zarezerwuj", tier: .strongSpokenYes, cardShownAt: shown, now: shown + 5,
+                                               action: .book, heardWhileDoddySpoke: true, outsideContentSeen: true))
+        XCTAssertFalse(SpokenConfirmation.runs("tak, zarezerwuj", tier: .strongSpokenYes, cardShownAt: shown, now: shown + 5,
+                                               action: .book, heardWhileDoddySpoke: true),
+                       "the phrase Doddy reads out never runs on its own echo, outside text or not")
+        XCTAssertFalse(SpokenConfirmation.runs("tak", tier: .strongSpokenYes, cardShownAt: shown, now: shown + 5,
+                                               action: .book, outsideContentSeen: true), "a plain yes still never books")
     }
 
     func testTheCardRunsOnlyOnItsOwnPhraseInTime() {

@@ -218,16 +218,14 @@ public enum ToolCatalog {
         .init(VoiceToolName.lostWallet, .handoff, .runsNow),
         // A light, outlet, fan or scene in HomeKit, after a card naming the exact accessory.
         .init(VoiceToolName.controlHome, .localChange, .card),
-        // A task handed over (ADR-570): web research on Doddy's server that changes nothing on the
-        // iPhone; one yes covers every look-up of that task. A spoken yes or a tap since step 2a of decision
-        // 2026-11-14-spoken-yes-and-fewer-cards (was a tap only, ADR-716), and a tap only once outside text is in the
-        // conversation: its text goes to a server that opens what it names. Checking what it found is a read.
-        .init(VoiceToolName.handOverErrand, .handoff, .card),
+        // A task handed over (ADR-570): web research on Doddy's server that changes nothing on the iPhone; it
+        // starts at once since 29 Nov 2026 (decision 2026-11-29-doddy-does-more-on-his-own, `AskFirst.backgroundWorkAtOnce`),
+        // and the app still approves exactly what was asked. Checking what it found is a read.
+        .init(VoiceToolName.handOverErrand, .handoff, .runsNow),
         .init(VoiceToolName.checkErrands, .lookup, .runsNow),
-        // A Studio job (ADR-740): web research and files made on Doddy's server, paid from Doddy's account.
-        // A spoken yes or a tap since step 2a (was a tap only, ADR-742), like a handed-over task; a tap only after
-        // outside text. It spends money from Doddy's account, not the person's.
-        .init(VoiceToolName.makeSomething, .handoff, .card),
+        // A Studio job (ADR-740): web research and files made on Doddy's server, paid from Doddy's account within its
+        // limits. At once since 29 Nov 2026, like a handed-over task.
+        .init(VoiceToolName.makeSomething, .handoff, .runsNow),
         // This week's leaflets, read on Doddy's server (SHOPPING.md): public data, nothing changes. At once since 11 Nov 2026.
         .init(VoiceToolName.findDeals, .lookup, .runsNow),
         // Paying for one web page (ADR-734 to 736; off by default, not on the live agent). The agent only
