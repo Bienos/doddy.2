@@ -219,6 +219,8 @@ const schema = z.object({
   // Off by default ("0" refuses new errands and starts no queued one); "1" runs them when
   // ANTHROPIC_API_KEY and MEMORY_ENCRYPTION_KEY are set too.
   ERRANDS_ENABLED: z.enum(["0", "1"]).default("0"),
+  /** The errand browser (decision 2026-11-29-doddy-does-more-on-his-own, step 4). Off by default; also needs Playwright's Chromium. */
+  ERRAND_BROWSER_ENABLED: z.enum(["0", "1"]).default("0"),
   ERRANDS_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.\-]{1,63}$/).default("claude-opus-5-5"),
   ERRANDS_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("high"),
   // A stuck run ends as failed: time_limit instead of running forever. Not a cap on look-ups.
@@ -434,6 +436,8 @@ export type ErrandEffort = "low" | "medium" | "high" | "xhigh" | "max";
 export interface ErrandSettings {
   enabled: boolean; model: string; effort: ErrandEffort; timeLimitMinutes: number; maxOpen: number;
   dailyPerAccount: number; dailyPerServer: number;
+  /** The errand browser (browser.ts). Absent: off. */
+  browser?: boolean;
   /** What accounts still new may approve together per UTC day, inside dailyPerServer (ADR-702). Absent: the default pool. */
   dailyForNewAccounts?: number;
   /** Hours after which an account without a verified phone number counts as established. Absent: 24. */
@@ -704,6 +708,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     contactTextsEnabled: e.CONTACT_TEXTS_ENABLED === "1",
     errandSettings: {
       enabled: e.ERRANDS_ENABLED === "1",
+      browser: e.ERRAND_BROWSER_ENABLED === "1",
       model: e.ERRANDS_MODEL,
       effort: e.ERRANDS_EFFORT,
       timeLimitMinutes: e.ERRAND_TIME_LIMIT_MINUTES,
