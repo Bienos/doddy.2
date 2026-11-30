@@ -90,6 +90,12 @@ The group descriptions keep each tool's instructions, so the rendered spec shrin
 - Branch, first run: 32 of 38. The short prompt had dropped two lines of the long one, so recipes went to `ask_claude` (2) and a capital was looked up on Wikipedia (1); `clock` and `numbers` lost to `calendar` (2; "minutnik" became a calendar reminder); one case expected `web_search` where `news_search` was a fair answer (the case was changed).
 - Fixed in this change: the prompt says again that recipes and well-known facts need no tool and names where timers, alarms, lists and notes go; `calendar` and `clock` say that a timer is never a reminder. After that, 56 of 57, and the one miss was again a timer filed as a reminder (2 of 10 on a timer-only rerun).
 - So **`set_timer` stays a tool of its own**, outside `clock`: a timer that never rings is worse than one more tool. With that, 56 of 57: every routing case passed; the one miss is the test's judge reading "No…. Lizbona." (the 3-second filler, then the right answer) as no answer.
+- Faster models, same branch and cases, each run twice (text tests only: one sample per timing, no audio, so not a verdict):
+  - `gpt-6-luna` (fast tier, no reasoning), the live model: quick fact 0.89 s to the first token, 1.02 s to the first sentence (the live agent: 0.96 s and 1.19 s).
+  - `gemini-3.5-flash-lite` (fast tier, minimal reasoning): 38 of 38; quick fact 0.49 s and 1.21 s; the first, uncached calendar call 1.30 s.
+  - `claude-haiku-5-5` (no reasoning): 35 of 38; quick fact 0.37 s and 0.42 s, 0.41 s to answer after a tool result. But it asked "Wysłać Ani: «Spóźnię się 10 minut»?" in words instead of calling `text_contact` (0 of 2: no card appears, so the user would confirm twice), and once asked which city instead of calling `where_am_i`. Both break ASK-01 as the prompt states it.
+  - So the model stays `gpt-6-luna`. Haiku is the one worth another look for speed: it needs those two rules to hold first, then a test with real audio. The branch is back on `gpt-6-luna`.
+- Turn-taking (how soon Doddy answers after the user stops) can't be measured by these text tests; it needs spoken conversations.
 
 None of this changed the live agent.
 
