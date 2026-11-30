@@ -97,10 +97,13 @@ final class ToolCatalogTests: XCTestCase {
             "call_me_now", "call_me_later",
             // Background work starts at once (owner, 29 Nov 2026, decision 2026-11-29-doddy-does-more-on-his-own).
             "hand_over_errand", "make_something",
+            // Groups of the tools above, each running as the tool its action names (decision 2026-11-30-fewer-voice-tools).
+            VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note,
         ])
         XCTAssertEqual(withoutCard, AskFirst.ownSmallActions.union(AskFirst.ownChangesAtOnce).union(AskFirst.ownPhoneCallsAtOnce)
             .union(OwnThingsVoice.atOnceTools).union(AppControlVoice.atOnceTools).union(AskFirst.backgroundWorkAtOnce)
-            .union([VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe]))
+            .union([VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe])
+            .union([VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note]))
         for name in withoutCard { XCTAssertEqual(ToolCatalog.descriptor(name)?.approval, .runsNow, name) }
         // What takes something away or reaches past Doddy's own lists and timers keeps its card, and so does what has
         // no Undo yet.
@@ -127,7 +130,8 @@ final class ToolCatalogTests: XCTestCase {
                            .union([VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe])
                            .union(CloudToolName.all.subtracting(CloudToolName.writes))
                            // The reads of each account as one group (decision 2026-11-30-fewer-voice-tools).
-                           .union([VoiceToolName.gmail, VoiceToolName.outlook, VoiceToolName.notion]),
+                           .union([VoiceToolName.gmail, VoiceToolName.outlook, VoiceToolName.notion,
+                        VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note]),
                        "public lookups, looks at the user's own things, Doddy's own small actions and own changes with Undo or that change nothing (step 2b), every read through Doddy's server, translator start and stop (ADR-619), and text_me to the user's own number (decision 2026-11-09-restaurant-calls-one-tap)")
         XCTAssertEqual(AskFirst.publicLookups, ["calculate", "convert_units", "convert_currency", "web_search", "news_search", "find_places",
                                                 "research_now", "plan_trip", "plan_evening", "geocode_place", "get_weather", "wikipedia_search", "wikipedia_summary"])

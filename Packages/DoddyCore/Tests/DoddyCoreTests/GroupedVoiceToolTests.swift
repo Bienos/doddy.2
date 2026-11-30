@@ -151,6 +151,37 @@ final class GroupedVoiceToolTests: XCTestCase {
         XCTAssertEqual(parsed.first?.toolName, "add_todoist_task")
     }
 
+    func testListsClocksAndNotesRunAsTheirToolsWithTheSameApproval() {
+        // Decision 2026-11-30-fewer-voice-tools, third groups: own things at once, list and note-reminder changes behind a card.
+        let pairs: [(String, [String: Any], String, [String: Any])] = [
+            ("list", ["action": "add", "list": "Zakupy", "items": ["mleko"]], "add_to_list", ["list": "Zakupy", "items": ["mleko"]]),
+            ("list", ["action": "read", "list": "Zakupy"], "read_list", ["list": "Zakupy"]),
+            ("list", ["action": "untick_all", "list": "Pakowanie"], "untick_all", ["list": "Pakowanie"]),
+            ("list_change", ["action": "remove", "list": "Zakupy", "items": ["chleb"]], "remove_from_list", ["list": "Zakupy", "items": ["chleb"]]),
+            ("clock", ["action": "set_timer", "minutes": 10, "label": "makaron"], "set_timer", ["minutes": 10, "label": "makaron"]),
+            ("clock", ["action": "check_focus"], "check_focus", [:]),
+            ("note", ["action": "delete", "note": "Kod do bramy 1234"], "delete_note", ["note": "Kod do bramy 1234"]),
+            ("note_reminder", ["action": "cancel_reminder", "note": "Leki"], "cancel_note_reminder", ["note": "Leki"]),
+        ]
+        for (group, grouped, tool, own) in pairs {
+            let viaGroup = VoiceToolRequest.parse(name: group, parametersJSON: json(grouped))
+            let direct = VoiceToolRequest.parse(name: tool, parametersJSON: json(own))
+            XCTAssertEqual(viaGroup, direct, "\(group) → \(tool)")
+            XCTAssertEqual(AskFirst.need(for: viaGroup), AskFirst.need(for: direct), "\(group) → \(tool)")
+        }
+        for atOnce in [VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note] {
+            XCTAssertTrue(AskFirst.runsAtOnce(atOnce), atOnce)
+            XCTAssertTrue(ReleaseScope.coreTools.contains(atOnce), atOnce)
+        }
+        for card in [VoiceToolName.listChange, VoiceToolName.noteReminder] {
+            XCTAssertFalse(AskFirst.runsAtOnce(card), card)
+            XCTAssertEqual(ToolCatalog.descriptor(card)?.approval, .card, card)
+            XCTAssertTrue(ReleaseScope.coreTools.contains(card), card)
+        }
+        // pause_resume has its own `action` parameter, so it can't be grouped; it stays a tool of its own.
+        XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(VoiceToolName.pauseResume))
+    }
+
     // MARK: The table against voice-agent/tools.json
 
     func testTheTableMatchesTheSpec() throws {

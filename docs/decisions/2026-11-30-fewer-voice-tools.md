@@ -57,10 +57,25 @@ Why calendar first: it is the largest group of near-identical phone tools, and i
 
 With both groups the live agent would go from 141 function tools to 106. The rendered tool definitions shrink from 223,890 to 193,684 characters (`voice_agent_spec.py elevenlabs`, 147 → 110 tools in the repo spec).
 
+**Third groups: lists, clocks and notes** (owner, 30 Nov 2026: "yes do 1, 2 and 3"). 25 tools become 5:
+- `list` (read, add, tick, add_ingredients, rename, delete, clear_ticked, untick_all) and `clock` (timer, alarm, alarms, stopwatch, focus, wind-down) run at once.
+- `note` (change, delete) runs at once.
+- `list_change` (remove, create) and `note_reminder` (remind, cancel_reminder) keep their cards.
+
+Left out on purpose:
+- `save_memory` and `search_memories`, the most used tools, stay named as they are.
+- `pause_resume` has its own `action` parameter.
+- `cancel_alarm` is a card next to tools that run at once.
+- `pin_note` and `snooze_note_reminder` aren't on the live agent yet.
+
+None of these groups finishes while the user talks, unlike the account reads: their tools can still show a card in some cases (a shared list, a change after an email was read, iOS's alarm permission), and a card must stay answerable.
+
+With all three batches the rendered spec goes from 147 to 90 tools (223,890 → 177,222 characters), and the live agent from 141 to about 86.
+
 **Order for the live agent.** It changes only on the owner's word (`AGENTS.md`):
 1. An app build with this change reaches the phone (TestFlight).
 2. On the owner's word: create `calendar`, then detach the ten grouped tools, and apply the changed prompt passages and tool descriptions, logged in `voice-agent/README.md`.
-3. The same for the account groups once a build with them is on the phone: create the eight groups, detach the 34 tools, apply the account passages of the prompt and the descriptions of `propose_plan` and `list_todoist_tasks`.
+3. The same for the account groups, and for the list, clock and note groups, once a build with them is on the phone: create the eight groups, detach the 34 tools, apply the account passages of the prompt and the descriptions of `propose_plan` and `list_todoist_tasks`.
 4. Compare with the baseline above over the next conversations: the agent's tool count, prompt size, time to first sound, wrong-tool and `said_cant` counts, and whether calendar requests still run.
 
 Syncing before step 1 would break the calendar on the phone: an older build answers `calendar` as unsupported.

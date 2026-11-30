@@ -104,6 +104,41 @@ public enum GroupedVoiceTool {
             "move": Target("move_todoist_task", ["task_id", "due", "due_lang"]),
             "rename": Target("rename_todoist_task", ["task_id", "content"]),
         ],
+        VoiceToolName.list: [
+            "read": Target("read_list", ["list"]),
+            "add": Target("add_to_list", ["list", "items"]),
+            "tick": Target("check_off", ["list", "items"]),
+            "add_ingredients": Target("add_ingredients", ["list", "dish", "items"]),
+            "rename": Target("rename_list", ["list", "new_name"]),
+            "delete": Target("delete_list", ["list"]),
+            "clear_ticked": Target("clear_ticked", ["list"]),
+            "untick_all": Target("untick_all", ["list"]),
+        ],
+        VoiceToolName.listChange: [
+            "remove": Target("remove_from_list", ["list", "items"]),
+            "create": Target("create_list", ["name", "items", "template"]),
+        ],
+        VoiceToolName.clock: [
+            "set_timer": Target("set_timer", ["minutes", "seconds", "label"]),
+            "set_alarm": Target("set_alarm", ["time", "repeat", "label"]),
+            "list_alarms": Target("list_alarms", []),
+            "start_stopwatch": Target("start_stopwatch", ["label"]),
+            "stop_stopwatch": Target("stop_stopwatch", []),
+            "check_stopwatch": Target("check_stopwatch", []),
+            "start_focus": Target("start_focus", ["minutes", "label"]),
+            "stop_focus": Target("stop_focus", []),
+            "check_focus": Target("check_focus", []),
+            "start_wind_down": Target("start_wind_down", ["minutes"]),
+            "stop_wind_down": Target("stop_wind_down", []),
+        ],
+        VoiceToolName.note: [
+            "change": Target("change_note", ["note", "text"]),
+            "delete": Target("delete_note", ["note"]),
+        ],
+        VoiceToolName.noteReminder: [
+            "remind": Target("remind_me_about_note", ["note", "list", "due", "place", "when_leaving", "repeat", "said_time", "ring"]),
+            "cancel_reminder": Target("cancel_note_reminder", ["note"]),
+        ],
     ]
 
     /// True for a grouped tool's name.

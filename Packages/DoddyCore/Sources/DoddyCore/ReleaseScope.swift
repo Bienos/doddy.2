@@ -270,7 +270,8 @@ public struct ReleaseScope: Equatable, Sendable {
 
     /// The tools no feature owns: the product itself, in every scope. Listed so a new tool has to be
     /// placed on purpose (`ReleaseScopeTests` fails on one that is in neither list).
-    public static let coreTools: Set<String> = Set<String>([
+    /// A group whose every tool is core is core too (GroupedVoiceTool, decision 2026-11-30-fewer-voice-tools).
+    public static let coreTools: Set<String> = { $0.union(GroupedVoiceTool.groups(within: $0)) }(Set<String>([
         VoiceToolName.searchMemories, VoiceToolName.saveMemory, VoiceToolName.remindAboutNote,
         VoiceToolName.readList, VoiceToolName.addToList, VoiceToolName.checkOff, VoiceToolName.removeFromList,
         VoiceToolName.createList, VoiceToolName.addIngredients,
@@ -298,7 +299,7 @@ public struct ReleaseScope: Equatable, Sendable {
         // Home's Food button is in every scope, so opening a food app by voice is too (decision 2026-11-12-food-by-voice).
         VoiceToolName.openFoodApp, VoiceToolName.openShop,
         VoiceToolName.noteCapabilityGap,
-    ]).union(ToolCatalog.webLookups)
+    ]).union(ToolCatalog.webLookups))
 }
 
 extension CapabilityCatalog {
