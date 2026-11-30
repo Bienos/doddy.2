@@ -1,5 +1,7 @@
 # Doddy voice agent — spec in OpenAI Realtime shape
 
+**In the repo only, 30 Nov 2026 (decision `2026-11-30-faster-replies`, proposed): the short prompt.** `instructions.md` is now a short version of the live prompt (the owner's own rewrite): 27,505 characters against the live 43,911. It names the tool groups and puts `{{recent_conversations}}` back. Sync it only together with the tool groups, after the TestFlight build. First on an ElevenLabs branch with the main-agent tests (update the tool tests that name grouped tools), then publish on the owner's word with the rollback version written here. The turn-taking proposal (vary the 3 s filler now; test `turn_eagerness: eager` on a branch first) is in the same decision.
+
 **In the repo only, 30 Nov 2026 (decision `2026-11-30-fewer-voice-tools`, second groups): the online accounts as 8 groups instead of 34 tools.**
 - Reads: `gmail`, `outlook`, `notion`. They run at once and finish while the user talks.
 - Changes: `gmail_change`, `outlook_change`, `google_calendar_change`, `notion_change`, `todoist_change`. Each keeps its card.
