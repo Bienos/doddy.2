@@ -1,4 +1,5 @@
 import type { Config } from "../config.js";
+import { lazyPlaywrightBrowser } from "../errands/browser.js";
 import { ApnsPushSender } from "./apns.js";
 import { cipherFrom } from "../crypto.js";
 import { ElevenLabsCallRegistrar } from "./elevenlabs.js";
@@ -90,7 +91,8 @@ export function providersFrom(config: Config) {
     settings: es,
     researcher: es.enabled && config.anthropicApiKey
       ? new RoutingErrandResearcher(
-        new ClaudeErrandResearcher(config.anthropicApiKey, { model: es.model, effort: es.effort, budget: es.budget }),
+        new ClaudeErrandResearcher(config.anthropicApiKey, { model: es.model, effort: es.effort, budget: es.budget,
+          browser: es.browser ? lazyPlaywrightBrowser() : null }),
         new ShoppingErrandResearcher(config.anthropicApiKey, {
           offers: new SerperOfferSource(ss.serperApiKey), fetcher,
           maxOfferSearches: ss.maxOfferSearches, maxPageChecks: ss.maxPageChecks,

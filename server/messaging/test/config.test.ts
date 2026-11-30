@@ -34,18 +34,20 @@ test("task-call limits default to the ceilings raised on 15 Nov 2026: 6 an hour,
 test("errands: off by default (switched on with ERRANDS_ENABLED=1), Opus 5.5 at high effort, 30 minutes, 5 open; empty values count as unset", () => {
   const c = loadConfig({ DATABASE_URL: "postgres://x/y", ERRANDS_ENABLED: "", ERRANDS_MODEL: "", ERRANDS_EFFORT: "" });
   assert.deepEqual(c.errandSettings, {
-    enabled: false, model: "claude-opus-5-5", effort: "high", timeLimitMinutes: 30, maxOpen: 5, dailyPerAccount: 10, dailyPerServer: 30,
+    enabled: false, browser: false, model: "claude-opus-5-5", effort: "high", timeLimitMinutes: 30, maxOpen: 5, dailyPerAccount: 10, dailyPerServer: 30,
     // ADR-702: a pool of 10 a day for accounts still new, "new" for 24 hours, and a finite research budget per errand.
     dailyForNewAccounts: 10, newAccountHours: 24,
     budget: { maxSearches: 40, maxFetches: 40, maxRequests: 30, maxOutputTokens: 300_000 },
   });
   assert.equal(loadConfig({ DATABASE_URL: "postgres://x/y", ERRANDS_ENABLED: "1" }).errandSettings.enabled, true);
+  // The errand browser (decision 2026-11-29-doddy-does-more-on-his-own): off unless switched on.
+  assert.equal(loadConfig({ DATABASE_URL: "postgres://x/y", ERRAND_BROWSER_ENABLED: "1" }).errandSettings.browser, true);
   const set = loadConfig({
     DATABASE_URL: "postgres://x/y", ERRANDS_ENABLED: "0", ERRANDS_MODEL: "claude-sonnet-5-5", ERRANDS_EFFORT: "xhigh",
     ERRAND_TIME_LIMIT_MINUTES: "45", ERRANDS_MAX_OPEN: "2", ERRANDS_DAILY_PER_ACCOUNT: "3", ERRANDS_DAILY_PER_SERVER: "12",
   });
   assert.deepEqual(set.errandSettings, {
-    enabled: false, model: "claude-sonnet-5-5", effort: "xhigh", timeLimitMinutes: 45, maxOpen: 2, dailyPerAccount: 3, dailyPerServer: 12,
+    enabled: false, browser: false, model: "claude-sonnet-5-5", effort: "xhigh", timeLimitMinutes: 45, maxOpen: 2, dailyPerAccount: 3, dailyPerServer: 12,
     dailyForNewAccounts: 10, newAccountHours: 24,
     budget: { maxSearches: 40, maxFetches: 40, maxRequests: 30, maxOutputTokens: 300_000 },
   });

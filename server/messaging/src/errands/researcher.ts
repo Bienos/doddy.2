@@ -11,6 +11,7 @@ import { budgetLeft, DEFAULT_RESEARCH_BUDGET, requestTokens, WEB_FETCH_MAX_CONTE
 import { buildResult } from "./card.js";
 import { CardOutput, type ErrandResult, type FailureCode } from "./schema.js";
 import type { ProgressUpdate } from "./progress.js";
+import { BROWSE_TOOL, BROWSE_TOOL_NAME, BrowseRefused, parseAction, pageResult, refuseClick, type BrowserSession, type ErrandBrowser } from "./browser.js";
 
 type Block = { type: string; [key: string]: unknown };
 /** One assistant message of the research phase (the SDK's beta message, as far as this code reads it). */
@@ -24,7 +25,7 @@ interface UsageLike {
   cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null;
   server_tool_use?: { web_search_requests?: number | null; web_fetch_requests?: number | null } | null;
 }
-export type ResearchTurn = { role: "user"; content: string } | { role: "assistant"; content: Block[] };
+export type ResearchTurn = { role: "user"; content: string | Block[] } | { role: "assistant"; content: Block[] };
 
 export type CardReply =
   | { kind: "ok"; card: CardOutput; usage: UsageLike }
@@ -103,6 +104,7 @@ How to work:
 - Never give a price, a date, opening hours or availability from memory. Give a price only as you found it on a page, with that page's address and the date you saw it. If sources disagree, say so.
 - Say plainly what you looked for and couldn't find or confirm.
 - You only read. Don't book, buy, sign up, fill in forms or contact anyone; you have no tools for that anyway. If the task asks for one of those, research it and say what the person would need to do.
+- When you have the browse tool, use it for pages web_fetch can't read well: shops and sites that need JavaScript, a click, or their own search box. Prefer web_search and web_fetch otherwise; they are faster.
 - Write your notes in the language you were given.
 
 For travel, cover flights (dates, duration, direct or with stops, price per person), then places to stay (area, price per night, total for the stay, rating), then a short, honest note on what the place is really like at that time: weather, crowds, what is worth it and what isn't.
@@ -200,7 +202,25 @@ type StopReason = "time_limit" | "cancelled" | "interrupted";
  */
 export async function runResearch(
   api: ErrandModelApi, task: ErrandTask, control: ResearchControl, budget: ResearchBudget = DEFAULT_RESEARCH_BUDGET,
+  browser?: ErrandBrowser | null,
 ): Promise<ResearchOutcome> {
+  let session: BrowserSession | undefined;
+  try {
+    return await runResearchWith(api, task, control, budget, browser ?? null, async () => (session ??= await browser!.open()));
+  } finally {
+    // The errand's browser never outlives it.
+    await session?.close().catch(() => {});
+  }
+}
+
+/** The most browser actions one errand takes; past it, each browse call is answered "limit reached". */
+export const MAX_BROWSE_ACTIONS = 60;
+
+async function runResearchWith(
+  api: ErrandModelApi, task: ErrandTask, control: ResearchControl, budget: ResearchBudget,
+  browser: ErrandBrowser | null, openSession: () => Promise<BrowserSession>,
+): Promise<ResearchOutcome> {
+  let browses = 0;
   const now = control.now ?? (() => new Date());
   const log = control.log ?? (() => {});
   const usage = emptyUsage();
@@ -292,6 +312,40 @@ export async function runResearch(
       continue;
     }
     if (m.stop_reason === "refusal") return failed("refused");
+    if (m.stop_reason === "tool_use" && browser) {
+      // The browse tool (browser.ts): each call runs here and its page goes back as a tool result, as data.
+      const calls = m.content.filter((b) => b.type === "tool_use" && b.name === BROWSE_TOOL_NAME && typeof b.id === "string");
+      const results: Block[] = [];
+      for (const call of calls) {
+        const action = parseAction(call.input);
+        let content: string;
+        let isError = false;
+        // Checked here too, whatever browser runs underneath: a buy, pay, order, sign-in or send button is never pressed.
+        const clickRefusal = !("refused" in action) && action.action === "click" ? refuseClick(action.text) : undefined;
+        if ("refused" in action) {
+          content = action.refused; isError = true;
+        } else if (clickRefusal) {
+          content = clickRefusal; isError = true;
+        } else if (browses >= MAX_BROWSE_ACTIONS) {
+          content = "The browser limit for this task was reached. Finish with what you have."; isError = true;
+        } else {
+          browses++;
+          try {
+            const view = await (await openSession()).run(action);
+            seen.add(view.url, view.title);
+            content = pageResult(view);
+          } catch (err) {
+            isError = true;
+            content = err instanceof BrowseRefused ? err.message : "The browser couldn't do that (the page didn't load, the element wasn't there, or the address isn't a public web page).";
+            log("errand browse action failed", { errandId: task.id, action: action.action, error: (err as Error)?.name?.slice(0, 40) });
+          }
+        }
+        results.push({ type: "tool_result", tool_use_id: call.id, content, ...(isError ? { is_error: true } : {}) });
+      }
+      messages.push({ role: "assistant", content: echoable(m.content) });
+      messages.push({ role: "user", content: results });
+      continue;
+    }
     if (m.stop_reason !== "end_turn" && m.stop_reason !== "stop_sequence") {
       // max_tokens, a full context window, or anything unexpected: what it has becomes the notes.
       log("errand research ended early; using its notes", { errandId: task.id, stopReason: m.stop_reason, requests });
@@ -365,8 +419,11 @@ export class AnthropicErrandApi implements ErrandModelApi {
   private readonly client: Anthropic;
   private readonly budget: ResearchBudget;
 
-  constructor(apiKey: string, options: { model?: string; effort?: ErrandEffort; baseURL?: string; budget?: ResearchBudget } = {}) {
+  private readonly browse: boolean;
+
+  constructor(apiKey: string, options: { model?: string; effort?: ErrandEffort; baseURL?: string; budget?: ResearchBudget; browse?: boolean } = {}) {
     this.model = options.model ?? "claude-opus-5-5";
+    this.browse = options.browse ?? false;
     this.effort = options.effort ?? "high";
     this.budget = options.budget ?? DEFAULT_RESEARCH_BUDGET;
     this.client = new Anthropic({ apiKey, baseURL: options.baseURL, maxRetries: 2, timeout: 15 * 60_000 });
@@ -385,7 +442,7 @@ export class AnthropicErrandApi implements ErrandModelApi {
       cache_control: { type: "ephemeral" },
       system: RESEARCH_SYSTEM,
       // Fixed for the whole errand: a changed `tools` invalidates the thinking blocks sent back (see budget.ts).
-      tools: withMaxUses(RESEARCH_TOOLS, this.budget) as never,
+      tools: [...withMaxUses(RESEARCH_TOOLS, this.budget), ...(this.browse ? [BROWSE_TOOL] : [])] as never,
       messages: messages as never,
     }, { signal });
     return (await stream.finalMessage()) as unknown as ResearchMessage;
@@ -423,12 +480,16 @@ export class ClaudeErrandResearcher implements ErrandResearcher {
   private readonly budget: ResearchBudget;
   get model() { return this.api.model; }
 
-  constructor(apiOrKey: ErrandModelApi | string, options: { model?: string; effort?: ErrandEffort; baseURL?: string; budget?: ResearchBudget } = {}) {
-    this.api = typeof apiOrKey === "string" ? new AnthropicErrandApi(apiOrKey, options) : apiOrKey;
+  private readonly browser: ErrandBrowser | null;
+
+  /** `browser`: the errand browser when the owner switched it on (browser.ts); the model is offered `browse` only then. */
+  constructor(apiOrKey: ErrandModelApi | string, options: { model?: string; effort?: ErrandEffort; baseURL?: string; budget?: ResearchBudget; browser?: ErrandBrowser | null } = {}) {
+    this.browser = options.browser ?? null;
+    this.api = typeof apiOrKey === "string" ? new AnthropicErrandApi(apiOrKey, { ...options, browse: this.browser !== null }) : apiOrKey;
     this.budget = options.budget ?? DEFAULT_RESEARCH_BUDGET;
   }
 
   research(task: ErrandTask, control: ResearchControl): Promise<ResearchOutcome> {
-    return runResearch(this.api, task, control, this.budget);
+    return runResearch(this.api, task, control, this.budget, this.browser);
   }
 }
