@@ -63,5 +63,28 @@ expect false "agent tooling" .claude/settings.json .agents/skills/x.md
 expect false "blank lines are ignored" "" docs/a.md ""
 expect false "Studio skills (Anthropic's container, not the app)" studio-skills/doddy-docs/render_brief.py studio-skills/doddy-brand/SKILL.md
 
+# The required `ios-build` check must report on every pull request (30 Nov 2026): the real job when a file reaches
+# the app, and a job named exactly `ios-build` that only passes when `changes` said none does. Without it a docs-only
+# pull request waits forever, because the skipped matrix job reports under its unexpanded name.
+if python3 -I - .github/workflows/ios.yml <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+jobs = dict(re.findall(r"(?ms)^  ([a-z][a-z0-9-]*):\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|\Z)", text))
+real = jobs.get("ios-build", "")
+stub = jobs.get("ios-build-not-needed", "")
+ok = ("needs.changes.outputs.mac == 'true'" in real
+      and re.search(r"(?m)^    name: ios-build$", stub)
+      and "needs.changes.outputs.mac != 'true'" in stub
+      and "github.event_name == 'pull_request'" in stub
+      and "always()" not in stub)
+sys.exit(0 if ok else 1)
+PY
+then
+  echo "ok    ios-build reports on a pull request that can't reach the app (job ios-build-not-needed)"
+else
+  echo "FAIL  .github/workflows/ios.yml: a pull request with mac=false needs a job named exactly 'ios-build' (ios-build-not-needed), run only when changes.outputs.mac != 'true' and never with always()"
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -ne 0 ]; then echo "$failures case(s) failed"; exit 1; fi
 echo "all cases pass"
