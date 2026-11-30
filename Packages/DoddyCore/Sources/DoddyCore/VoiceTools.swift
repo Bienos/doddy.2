@@ -19,6 +19,12 @@ public enum VoiceToolName {
     public static let notion = "notion"
     public static let notionChange = "notion_change"
     public static let todoistChange = "todoist_change"
+    /// Lists, clocks and notes as groups with an `action` (decision 2026-11-30-fewer-voice-tools, third groups).
+    public static let list = "list"
+    public static let listChange = "list_change"
+    public static let clock = "clock"
+    public static let note = "note"
+    public static let noteReminder = "note_reminder"
     public static let createCalendarEvent = "create_calendar_event"
     public static let createReminder = "create_reminder"
     /// Doddy's own reminder about a saved note, at a time or a place (ADR-198). Not Apple Reminders.
