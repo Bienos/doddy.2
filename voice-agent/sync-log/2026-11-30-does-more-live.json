@@ -1,0 +1,57 @@
+{
+  "note": "Live main agent sync of 30 Nov 2026 (owner: 'Push'; decision 2026-11-29-doddy-does-more-on-his-own). Roll back the agent by publishing rollback_version; the four tools' descriptions are shared tools, so roll each back with the exact 'before' sentence below.",
+  "agent": "agent_0501m4et27vyeawrwqfdxxfszfa6",
+  "branch": "agtbrch_4401m4et2985e019f5v32y5m6rmv",
+  "rollback_version": "agtvrsn_5501m8ekp7wve2ms1ea7b02g6dn2",
+  "published_version": "agtvrsn_4101m8mwjyykfq29ykk77r2yatds",
+  "prompt_characters": {
+    "before": 42726,
+    "after": 43911
+  },
+  "tools_attached": {
+    "before": 139,
+    "after": 141
+  },
+  "tools_created": {
+    "open_shop": "tool_4301m8mwbry0f9ct424b66g3vz5q",
+    "find_products": "tool_1401m8mwbsggesw8z19tmzzr8tjt"
+  },
+  "tool_text_changes": {
+    "hand_over_errand (tool_0401m5y4xbkmegkaydf5p0sjfqqn)": [
+      {
+        "before": "If the app requires a card, ask its one question once, never before calling the tool.",
+        "after": "It starts at once with no card (owner, 29 Nov 2026): say in one line that you're on it and that the answer comes to Messages."
+      }
+    ],
+    "book_flight (tool_4201m76mg12tey6a0gg3g719mqa0)": [
+      {
+        "before": "(a plain \"tak\" is not enough, and after text from outside only a tap works)",
+        "after": "(a plain \"tak\" is not enough; after text from outside the phrase still works, said once Doddy has finished speaking)"
+      }
+    ],
+    "call_places (tool_1201m7c97349f6fsv2cnke3yq3ga)": [
+      {
+        "before": "a plain \"tak\" is not enough, and after text from outside (an email, a page, the screen) only a tap works.",
+        "after": "a plain \"tak\" is not enough; after text from outside (an email, a page, the screen) the phrase still works, said once Doddy has finished speaking."
+      }
+    ],
+    "tell_by_phone (tool_9601m8ed765be9avjn4cpb0d31j4)": [
+      {
+        "before": "a plain 'tak' is not enough, and after text from outside (an email, a page, the screen) only a tap works.",
+        "after": "a plain 'tak' is not enough; after text from outside (an email, a page, the screen) the phrase still works, said once Doddy has finished speaking."
+      }
+    ]
+  },
+  "prompt_edits": [
+    "Bookings bullet: 'After an email, a page or the screen was read, only a tap works.' -> the phrase still works once Doddy has finished speaking",
+    "One-yes bullet: hand_over_errand starts at once, no card",
+    "Talk or task step 4: no card before a background task; hand over instead of 'I can't'",
+    "Talk or task step 5: find_products first, then open_shop, then hand_over_errand shopping",
+    "Working a task: bookings/orders phrase or tap, paying a tap; a task tells the user itself when it ends",
+    "Limits: find_products/open_shop, tapping inside other apps, work after the conversation goes to hand_over_errand",
+    "Guardrails: the phrase also after outside text, once Doddy has finished speaking",
+    "Run-at-once list: find_products, open_shop, hand_over_errand"
+  ],
+  "checked_after_publishing": "version id, 141 tool ids (the 139 before in the same order plus the 2 new), model gpt-6-luna and first message {{opening_line}} unchanged",
+  "not_checked": "a real conversation; app builds older than #563/#564 answer open_shop and find_products as unsupported, and still show the hand_over_errand card"
+}
