@@ -16,6 +16,7 @@ import { checkUrl } from "./safeFetch.js";
 import { isValidTimeZone, nextRunAt } from "./schedule.js";
 import { reserveWriter } from "./usage.js";
 import { shorten, validateLines } from "./writer.js";
+import { reachOutSettings } from "../reachOut.js";
 
 // On my radar alerts (owner, 10 Nov 2026; decision 2026-11-10-radar-alerts). A follow stays on the iPhone
 // unless the person turns on "Let Doddy's server check this for you" for it; then the server keeps that one
@@ -308,6 +309,9 @@ async function pushesLastDay(c: pg.PoolClient, accountId: string, now: Date): Pr
 /** Queues one push, or says why it can't: no sender on this server, no device, the day's cap, or no encryption key in production. */
 async function queuePush(ctx: RadarContext, c: pg.PoolClient, accountId: string, body: string, key: string, now: Date): Promise<"push" | "no_push" | "cap"> {
   if (!ctx.push || !(await canPush(c, accountId))) return "no_push";
+  // The user's "Notifications from Doddy" switch (reachOut.ts). Radar alerts are never texted: they can come several
+  // times a day and would use up the unasked texts that results of the user's own tasks need.
+  if (!(await reachOutSettings(c, accountId)).push) return "no_push";
   if (await pushesLastDay(c, accountId, now) >= PUSHES_PER_DAY) return "cap";
   try {
     await enqueue(c, accountId, ["push"], body, now, key, { cipher: ctx.cipher });

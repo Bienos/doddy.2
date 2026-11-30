@@ -10,11 +10,11 @@
 // The push never carries words from the watch, not even its title. Logs carry ids, outcomes and counts only.
 import type pg from "pg";
 import { inTransaction } from "../db.js";
-import { canPush, enqueue } from "../outbox.js";
 import { checkOfferPage, type PageCheck } from "../shopping/pagecheck.js";
 import type { WatchContext } from "./context.js";
 import { decide, judge, pushText, type Verdict } from "./rules.js";
 import { openContent } from "./service.js";
+import { asText, reachOut } from "../reachOut.js";
 
 /** Watches claimed (and checked) per tick. */
 export const BATCH = 10;
@@ -224,6 +224,10 @@ async function record(ctx: WatchContext, w: Claimed, verdict: Verdict): Promise<
 
 /** The push is queued in the same transaction as the state change, once per watch (the key is the watch and the kind). */
 async function queuePush(c: pg.PoolClient, ctx: WatchContext, w: Claimed, kind: "triggered" | "failed", now: Date): Promise<void> {
-  if (!ctx.push || !(await canPush(c, w.account_id))) return; // the watch is still triggered/failed: the app shows it when opened
-  await enqueue(c, w.account_id, ["push"], pushText(kind, w.language), now, `watch-${kind}:${w.id}`, { cipher: ctx.cipher });
+  // A notification, or a text when none can reach the user (reachOut.ts); either way the app shows the watch when opened.
+  await reachOut(c, {
+    accountId: w.account_id, source: "watch", pushKey: `watch-${kind}:${w.id}`, textKey: `watch-${kind}-text:${w.id}`,
+    pushBody: pushText(kind, w.language), textBody: asText(pushText(kind, w.language)),
+    now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { watchId: w.id }),
+  });
 }

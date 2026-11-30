@@ -7,12 +7,12 @@
 import type pg from "pg";
 import { sameBytes } from "../crypto.js";
 import { inTransaction } from "../db.js";
-import { canPush, enqueue } from "../outbox.js";
 import { sha256, type MadeFile } from "./checks.js";
 import { fileAad, resultAad, type StudioContext } from "./context.js";
 import { runStudio, type StudioOutcome } from "./pipeline.js";
 import { FILE_SPECS, jobDigest, type Stage } from "./schema.js";
 import { decryptJob, releaseUnspent } from "./service.js";
+import { asText, reachOut } from "../reachOut.js";
 
 export const MAX_CONCURRENT_RUNS = 2;
 export const INTERRUPTED_GRACE_MS = 5 * 60_000;
@@ -141,9 +141,11 @@ export async function runClaimed(ctx: StudioContext, e: Claimed, shutdown?: Abor
 }
 
 async function push(c: pg.PoolClient, ctx: StudioContext, accountId: string, id: string, kind: keyof typeof PUSH_TEXT, language: string, now: Date) {
-  if (ctx.push && await canPush(c, accountId)) {
-    await enqueue(c, accountId, ["push"], pushText(kind, language), now, `studio-result:${id}`, { cipher: ctx.cipher });
-  }
+  await reachOut(c, {
+    accountId, source: "studio", pushKey: `studio-result:${id}`, textKey: `studio-result-text:${id}`,
+    pushBody: pushText(kind, language), textBody: asText(pushText(kind, language)),
+    now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { itemId: id }),
+  });
 }
 
 /** Reads every stored file back and compares it with what was made. */
