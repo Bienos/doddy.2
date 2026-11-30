@@ -32,7 +32,7 @@ The averages above mix calls that waited for a person with calls that were slow:
 - **Server tools that are slow on their own:** `web_search` 2.8 to 4.9 s, `ask_claude` 4 to 15 s, `look_at_screen` 2 to 6 s. That time is the search provider and Claude, not the app. Doddy's server (`doddy`, Render free plan) also sleeps when idle and takes about 20 s to wake (ADR-686). The app pinged it awake only when Doddy came to the front, which a conversation started from the Action Button or the island may never do.
 
 **Fixed in the pull request that carries this change:**
-- `hand_over_errand`, `make_something` and `find_products` finish while the user talks (`x_doddy.while_running: "finish"`), like the 22 look-ups. `voice_agent_spec.py` now fails if a tool that starts background work loses it.
+- `hand_over_errand`, `make_something` and `find_products` finish while the user talks (`x_doddy.while_running: "finish"`), like the 22 look-ups. `voice_agent_spec.py` now fails if a tool that starts background work loses it. The two live tools were changed on 30 Nov 2026 on the owner's word ("push the live tool change"; `voice-agent/sync-log/2026-11-30-background-starts-finish-live.json`). `make_something` isn't on the live agent.
 - The app sends the same single wake-up ping when a conversation starts, not only when Doddy comes to the front: no token and nothing of the user's, at most one in five minutes, and not for the translator. `VoiceSessionController.start`; not compiled here.
 
 **Not changed:**
