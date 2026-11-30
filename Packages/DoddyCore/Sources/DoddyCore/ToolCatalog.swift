@@ -181,6 +181,8 @@ public enum ToolCatalog {
         // A food delivery app opens when asked while Doddy is on screen, otherwise its card waits for a yes or a tap
         // (step 2b of decision 2026-11-14-spoken-yes-and-fewer-cards); the person orders there (decision 2026-11-12-food-by-voice).
         .init(VoiceToolName.openFoodApp, .handoff, .runsNow),
+        // A shop's search page, filled in (decision 2026-11-29-doddy-does-more-on-his-own): the person buys there themselves.
+        .init(VoiceToolName.openShop, .handoff, .runsNow),
         .init(VoiceToolName.runShortcut, .handoff, .card),
         .init(VoiceToolName.draftMessage, .handoff, .runsNow),
         // The iPhone's call screen for one contact; the person taps Call (25 Nov 2026).

@@ -83,6 +83,8 @@ import {
 import type { DuffelClient } from "../flights/duffel.js";
 import { type KiwiClient, KiwiTripSearch, KIWI_TIMEOUT_MS } from "../flights/kiwi.js";
 import { FlightsService, isFlightTool } from "../flights/service.js";
+import type { AllegroClient } from "../products/allegro.js";
+import { FIND_PRODUCTS_TOOL, ProductsService, type ShopCatalogSearch } from "../products/service.js";
 import {
   askReply, optionsReply, PLAN_TRIP_ACCOUNT, PLAN_TRIP_TIMEOUT_MS, PLAN_TRIP_TOOL, PLAN_UNDERSTAND_TIMEOUT_MS, planTripCard, planTripLinks,
   PlanTripInput, type PlanTripArgs,
@@ -154,6 +156,8 @@ export interface ToolsServiceDeps {
   documentLinks?: DocumentLinks | null;
   /** Flights (decision 2026-11-11-flights-kiwi-search-duffel-booking). Absent: every flight tool says "not set up". */
   flights?: { kiwi: KiwiClient | null; duffel: DuffelClient | null; bookingEnabled: boolean; bookingWaitMs?: number } | null;
+  /** Shop APIs for find_products (decision 2026-11-29-doddy-does-more-on-his-own). Absent: "not set up". */
+  products?: { allegro: AllegroClient | null; shopify: ShopCatalogSearch | null } | null;
   /** Wikipedia and Commons for a deck's research (decision 2026-11-10-better-presentations). Absent: live in live mode, offline demo in mock mode. */
   wikimedia?: Wikimedia;
   limits: Limits;
@@ -193,6 +197,8 @@ export class CloudToolsService {
   private readonly wikimedia: Wikimedia;
   /** Kiwi.com search and Duffel booking, on the same ASK-01 gate (flights/service.ts). */
   private readonly flights: FlightsService;
+  /** find_products: Allegro's and Shopify's own search APIs, on the same ASK-01 gate (products/service.ts). */
+  private readonly products: ProductsService;
 
   constructor(private readonly deps: ToolsServiceDeps) {
     this.mode = deps.provider.mode;
@@ -216,12 +222,22 @@ export class CloudToolsService {
       background: this.background, ...(deps.log ? { log: deps.log } : {}),
       ...(deps.flights?.bookingWaitMs !== undefined ? { bookingWaitMs: deps.flights.bookingWaitMs } : {}),
     });
+    this.products = new ProductsService({
+      ask: this.ask, limiter: this.limiter, mode: this.mode, now: this.now,
+      allegro: deps.products?.allegro ?? null, shopify: deps.products?.shopify ?? null,
+    });
   }
 
   /** A flight tool's receipts go under the "flights" section. */
   private flightReceipt(userId: string) {
     return (operation: "read" | "write", tool: string, status: ReceiptStatus, summary: string, errorCode: string | null, providerReference: string | null) =>
       this.receipt(userId, FLIGHTS_SECTION_ID, operation, tool, status, summary, errorCode, providerReference);
+  }
+
+  /** A shop search's receipts go under the web section: it is a look-up on the web, like web_search. */
+  private productReceipt(userId: string) {
+    return (operation: "read", tool: string, status: ReceiptStatus, summary: string, errorCode: string | null, providerReference: string | null) =>
+      this.receipt(userId, WEB_SECTION_ID, operation, tool, status, summary, errorCode, providerReference);
   }
 
   /** Demo scenarios exist only with the mock provider. */
@@ -667,6 +683,7 @@ export class CloudToolsService {
     if (isWebLookup(request.tool)) return this.prepareWebSearch(userId, request.tool, request.arguments);
     if (request.tool === PLAN_TRIP_TOOL) return this.preparePlanTrip(userId, request.arguments);
     if (isFlightTool(request.tool)) return this.flights.prepare(userId, request.tool, request.arguments, this.flightReceipt(userId));
+    if (request.tool === FIND_PRODUCTS_TOOL) return this.products.prepare(userId, request.arguments, this.productReceipt(userId));
     if (isClaudeTool(request.tool)) return this.prepareClaude(userId, request.tool, request.arguments);
     const tool = this.requireTool(request.tool);
     const args = parse(tool.input, request.arguments);
@@ -1203,6 +1220,7 @@ export class CloudToolsService {
     if (isWebLookup(request.tool)) return this.runWebSearch(userId, request.tool, request);
     if (request.tool === PLAN_TRIP_TOOL) return this.runPlanTrip(userId, request);
     if (isFlightTool(request.tool)) return this.flights.run(userId, request.tool, request, this.flightReceipt(userId));
+    if (request.tool === FIND_PRODUCTS_TOOL) return this.products.run(userId, request, this.productReceipt(userId));
     if (isClaudeTool(request.tool)) return this.runClaude(userId, request.tool, request);
     const tool = this.requireTool(request.tool);
     const args = parse(tool.input, request.arguments);

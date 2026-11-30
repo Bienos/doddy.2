@@ -396,6 +396,8 @@ final class VoiceSessionController {
     @ObservationIgnored private var madeFileNoteClear: Task<Void, Never>?
     /// find_flights: the latest search's flights on Kiwi.com, as buttons (never read out by the agent).
     private(set) var flightLinks: [RunLink] = []
+    /// find_products: the latest search's offers on the shops' own pages, as buttons (never read out by the agent).
+    private(set) var productLinks: [RunLink] = []
     private(set) var isMuted = false {
         didSet {
             syncIsland()
@@ -3698,6 +3700,15 @@ final class VoiceSessionController {
             // The app's front page opens (its app when installed, else the website); nothing is ordered or sent.
             let opened = await open(handoff.openURL)
             await reply(call.toolCallId, opened ? handoff.openedReply : handoff.notOpenedReply, isError: !opened)
+        case .openShop(let handoff):
+            // Decision 2026-11-29-doddy-does-more-on-his-own, step 5: the shop's own search page, filled in; its app opens
+            // when installed. iOS opens nothing from the background, so then nothing opens and the agent is told so.
+            guard UIApplication.shared.applicationState == .active else {
+                await reply(call.toolCallId, handoff.notOpenedReply + " Doddy wasn't on screen; ask the user to open Doddy and try again.", isError: true)
+                return
+            }
+            let opened = await open(handoff.openURL)
+            await reply(call.toolCallId, opened ? handoff.openedReply : handoff.notOpenedReply, isError: !opened)
         case .lookAtScreen(let question):
             // Sharing is on (checked above) and that is the person's yes since 11 Nov 2026 (decision
             // 2026-11-11-asked-for-runs-at-once): the picture as it is now, fresh or nothing.
@@ -4568,6 +4579,7 @@ final class VoiceSessionController {
                 }
                 await keepMadeDocument(result, from: cloud)
                 keepFlightLinks(result)
+                if result.tool == CloudToolName.findProducts { productLinks = (result.links ?? []).filter(\.isShopOffer) }
                 await reply(toolCallID, madeFileReply(result))
             } else {
                 // ASK-01: the server makes the card from the arguments alone (nothing is read) and a

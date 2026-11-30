@@ -90,7 +90,7 @@ final class ToolCatalogTests: XCTestCase {
             "untick_all", "pause_resume", "pin_note", "snooze_note_reminder",
             "open_screen", "change_setting",
             VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe,
-            "save_memory", "create_reminder", "add_ingredients", "open_map", "open_camera", "open_food_app", "lost_wallet",
+            "save_memory", "create_reminder", "add_ingredients", "open_map", "open_camera", "open_food_app", "open_shop", "lost_wallet",
             "draft_message", "draft_blik_transfer", "draft_invoice", "make_presentation", "set_timer", "set_alarm",
             // Calls to the user's own verified number, and the call screen for a contact (owner, 25 Nov 2026).
             "call_contact",
@@ -178,7 +178,7 @@ final class ToolCatalogTests: XCTestCase {
         }
         XCTAssertEqual(Set(handoffs.filter { $0.approval == .runsNow }.map(\.name)),
                        [VoiceToolName.openTrainingPlan, "open_map", "open_food_app", "draft_message", "draft_blik_transfer",
-                        "make_presentation", "open_camera", "lost_wallet", "call_contact", "cancel_task",
+                        "make_presentation", "open_camera", "lost_wallet", "call_contact", "cancel_task", "open_shop",
                         "hand_over_errand", "make_something"])
         for name in [VoiceToolName.handOverErrand, VoiceToolName.makeSomething] {
             XCTAssertEqual(ToolCatalog.descriptor(name)?.effect, .handoff, name)
@@ -217,7 +217,9 @@ final class ToolCatalogTests: XCTestCase {
         // websearch.ts also holds the fixed Monid tools (ADR-489); claude.ts the Claude tools (ADR-564).
         XCTAssertEqual(
             Set(server.keys).union([CloudToolName.webSearch, "news_search", "find_places", CloudToolName.planEvening,
-                                    CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow])
+                                    CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow,
+                                    // backend/src/products/service.ts (decision 2026-11-29-doddy-does-more-on-his-own).
+                                    CloudToolName.findProducts])
                 .union(CloudToolName.flightTools),
             CloudToolName.all)
         // plan_evening lives in backend/src/tools/evening.ts (decision 2026-11-14-plan-evening-tool): a read with no account.

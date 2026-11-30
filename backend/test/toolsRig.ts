@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import type { AllegroClient } from "../src/products/allegro.js";
+import type { ShopCatalogSearch } from "../src/products/service.js";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -51,6 +53,8 @@ export async function start(
     travelReader?: TravelReader;
     flightSearch?: FlightSearch;
     flights?: { kiwi: KiwiClient | null; duffel: DuffelClient | null; bookingEnabled: boolean; bookingWaitMs?: number } | null;
+    /** find_products' shop APIs (decision 2026-11-29-doddy-does-more-on-his-own). */
+    products?: { allegro: AllegroClient | null; shopify: ShopCatalogSearch | null } | null;
     /** plan_trip's whole deadline, for a quick test of a run out of time. */
     planTripDeadlineMs?: number;
   } = {},
@@ -64,7 +68,7 @@ export async function start(
   const webSearch = o.webSearch === undefined ? new MockWebSearchProvider() : o.webSearch;
   const claude = o.claude === undefined ? new MockClaudeProvider() : o.claude;
   const documentLinks = o.documentLinks === false ? null : new DocumentLinks(TEST_LINK_KEY, common.publicBaseUrl);
-  const tools = new CloudToolsService({ ...common, provider, webSearch, claude, documentLinks, flights: o.flights ?? null, ...(o.travelReader ? { travelReader: o.travelReader } : {}), ...(o.flightSearch ? { flightSearch: o.flightSearch } : {}), ...(o.planTripDeadlineMs !== undefined ? { planTripDeadlineMs: o.planTripDeadlineMs } : {}), completionMode: "mock", log: (line) => logs.push(JSON.stringify(line)) });
+  const tools = new CloudToolsService({ ...common, provider, webSearch, claude, documentLinks, flights: o.flights ?? null, products: o.products ?? null, ...(o.travelReader ? { travelReader: o.travelReader } : {}), ...(o.flightSearch ? { flightSearch: o.flightSearch } : {}), ...(o.planTripDeadlineMs !== undefined ? { planTripDeadlineMs: o.planTripDeadlineMs } : {}), completionMode: "mock", log: (line) => logs.push(JSON.stringify(line)) });
   const service = new ConnectedAppsService({ ...common, provider: new MockCalendarProvider(), registry: defaultRegistry(), completionMode: "mock" });
   const handler = createHandler({
     service,

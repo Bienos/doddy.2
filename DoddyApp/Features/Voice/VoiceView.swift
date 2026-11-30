@@ -371,6 +371,11 @@ struct VoiceView: View {
                                 .id("flights")
                         }
 
+                        if !controller.productLinks.isEmpty {
+                            productsCard(controller.productLinks)
+                                .id("products")
+                        }
+
                         if let card = controller.contactCard {
                             contactCard(card, controller: controller)
                                 .id("contactCard")
@@ -1965,6 +1970,29 @@ struct VoiceView: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("voice.openFlight")
+            }
+        }
+        .padding(16)
+        .background(Theme.quietSurface, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// find_products (decision 2026-11-29-doddy-does-more-on-his-own): each offer opens on its shop's own page, in the
+    /// shop's app when installed. Nothing is bought here.
+    private func productsCard(_ links: [RunLink]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Offers from the shops", systemImage: "bag")
+                .font(.headline)
+            Text("Prices as the shops show them just now; they can change. You buy in the shop.")
+                .font(.callout)
+                .foregroundStyle(Theme.secondaryText)
+            ForEach(links, id: \.url) { link in
+                Button {
+                    UIApplication.shared.open(link.url)
+                } label: {
+                    Label(link.title, systemImage: "arrow.up.forward.app")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("voice.openOffer")
             }
         }
         .padding(16)
