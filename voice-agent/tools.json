@@ -1722,7 +1722,7 @@
         },
         "required": ["query"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 30, "elevenlabs_tool_id": "tool_1401m8mwbsggesw8z19tmzzr8tjt"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 30, "elevenlabs_tool_id": "tool_1401m8mwbsggesw8z19tmzzr8tjt"}
     },
     {
       "type": "function",
@@ -2096,7 +2096,7 @@
         },
         "required": ["words", "brief", "title"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m5y4xbkmegkaydf5p0sjfqqn"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "while_running": "finish", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m5y4xbkmegkaydf5p0sjfqqn"}
     },
     {
       "type": "function",
@@ -2128,7 +2128,7 @@
         },
         "required": ["topic"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "while_running": "finish", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced"}
     },
     {
       "type": "function",

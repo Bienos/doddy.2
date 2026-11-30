@@ -448,6 +448,10 @@ def check_app(tools, sources=APP_SOURCES):
             errors.append(f"tool {name}: runs at once in the app (decision 2026-11-11-asked-for-runs-at-once), so x_doddy.ask must be 'runs_now'")
         if runs_now and name in RUNS_NOW_OWN_TEXT and x.get("runs_on") != "phone":
             errors.append(f"tool {name}: a text without a card runs only on the phone, after the app checks Texts from Doddy")
+        if name in RUNS_NOW_BACKGROUND_WORK and x.get("while_running") != "finish":
+            # Live data, 13 and 17 Nov 2026: a hand-over the user talked over was abandoned by the agent after the app
+            # had already sent it, so the task started and its answer was lost (decision 2026-11-30-fewer-voice-tools).
+            errors.append(f"tool {name}: starting a background task must finish while the user talks (x_doddy.while_running 'finish'), or the task starts and the agent never hears that it did")
         if not runs_now and x.get("speak_before") != "force":
             errors.append(f"tool {name}: ASK-01 needs speak_before 'force', so Doddy says what it will do before the tool runs")
         if not runs_now and x.get("ask") and (not isinstance(x.get("timeout_secs"), int) or x["timeout_secs"] < 60):

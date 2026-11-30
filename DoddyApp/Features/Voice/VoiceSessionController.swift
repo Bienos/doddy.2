@@ -688,6 +688,14 @@ final class VoiceSessionController {
         startsInProgress += 1
         defer { startsInProgress -= 1 }
         firstSpeechRequestedAt = requestedAt ?? ProcessInfo.processInfo.systemUptime
+        // Doddy's free server sleeps when idle and takes about 20 seconds to wake (ADR-686). The ping that starts the
+        // wake-up ran only when Doddy came to the front, and a conversation from the Action Button or the island may
+        // never do that, so its first web search, Claude answer or screen look waited for the wake-up (decision
+        // 2026-11-30-fewer-voice-tools). The same ping now goes when a conversation starts: no token and nothing of the
+        // user's, at most one in five minutes (`ServerWarmUp.minimumInterval`). The translator uses no server tools.
+        if preset == nil, let server = DeviceSession.serverURL(), KeychainSessionStore.read()?.token(for: server) != nil {
+            Task { await ServerWarmUp.shared.wake(server: server, transport: URLSessionTransport.shared) }
+        }
         // The previous conversation's lines and unanswered cards are kept before they're cleared,
         // even when it ended in a failure nothing else recorded (ADR-360).
         keepLog()

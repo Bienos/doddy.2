@@ -17,11 +17,27 @@ The live main agent (`agent_0501m4et27vyeawrwqfdxxfszfa6`, version `agtvrsn_4101
   - week of 9 Nov: median 1.54 s, p95 3.46 s
   - week of 16 Nov: median 1.20 s, p95 2.72 s
 - **Tools used:** 31 distinct function tools were called in October and November together, out of 141. In November, 20 were called: `web_search` 40 times, `start_translator` 19 (9 errors), `find_places` 14, `look_at_screen` 14, `ask_claude` 12, `make_document` 12, and the rest fewer. Calendar and reminder tools were called 6 times in the two months (`create_reminder` 5, `read_calendar` 1).
-- **Slow tools in November** (average time until the result reached the agent):
-  - `research_now` 12.9 s, `save_memory` 11.1 s, `hand_over_errand` 10.8 s, `ask_claude` 9.6 s, `look_at_screen` 7.9 s, `make_document` 7.6 s, `note_capability_gap` 6.5 s, `web_search` 4.9 s
-  - For comparison, `note_capability_gap` averaged 0.2 s in October. It only writes one row on the iPhone, so 6.5 s points at the phone's side of the round trip, not the tool.
+- **Slow tools in November** (average time until the result reached the agent): `research_now` 12.9 s, `save_memory` 11.1 s, `hand_over_errand` 10.8 s, `ask_claude` 9.6 s, `look_at_screen` 7.9 s, `make_document` 7.6 s, `note_capability_gap` 6.5 s, `web_search` 4.9 s. The per-call history corrects these averages (section "Slow tools, call by call" below).
+- **Input per turn:** one conversation read in full (13 Nov) sent about 47,500 cached input tokens to the model on every turn: the prompt and the tool definitions. From the user going silent to Doddy's first sound took 3.3 to 3.9 s there: 1.1 to 1.4 s of turn detection, 1.5 to 1.7 s to the model's first token, then the spoken line.
 
 What this says: the failures that were recorded are mostly waiting (a slow tool, a silence while a tool runs), not a refusal. Most of the tool list is never used, but the model reads it on every turn.
+
+### Slow tools, call by call (ElevenLabs tool executions, read 30 Nov 2026)
+The averages above mix calls that waited for a person with calls that were slow:
+- **`note_capability_gap`:** every call since 11 Nov took 0.19 to 0.33 s. The 6 s, 7 s and 37 s calls were on 8 and 9 Nov, when the tool still showed a card and waited for a yes ("declined: the user didn't say yes"). Fixed by decision `2026-11-11-asked-for-runs-at-once`.
+- **`save_memory`:** its slow calls were from early and mid October, when the note waited on a Save card (11.5 s and 5.7 s); it hasn't been called since 9 Nov. It has saved without a card since 14 Nov.
+- **`start_translator`:** all 9 errors were on 12 Nov, when the tool's language list didn't have Japanese, Hindi, Arabic or Korean. Those languages worked from later that day (decision `2026-11-12-translator-more-languages`).
+- **`hand_over_errand`:** its 5.6 to 15.6 s calls waited on the yes card it had until 29 Nov.
+- **The real losses: "Tool execution was abandoned due to user input."** When the user talks while a tool runs ("Halo?", "Dodi?"), ElevenLabs throws away the tool's answer. Before 14 Nov this hit 5 of 11 `ask_claude` calls and several `look_at_screen` and `web_search` calls. The 22 look-ups have finished regardless since 14 Nov (decision `2026-11-14-voice-agent-does-the-work-live`), and none of them was abandoned after that. `hand_over_errand` was still abandoned on 17 Nov: the app had already sent the task, but the agent never heard that it started.
+- **Server tools that are slow on their own:** `web_search` 2.8 to 4.9 s, `ask_claude` 4 to 15 s, `look_at_screen` 2 to 6 s. That time is the search provider and Claude, not the app. Doddy's server (`doddy`, Render free plan) also sleeps when idle and takes about 20 s to wake (ADR-686). The app pinged it awake only when Doddy came to the front, which a conversation started from the Action Button or the island may never do.
+
+**Fixed in the pull request that carries this change:**
+- `hand_over_errand`, `make_something` and `find_products` finish while the user talks (`x_doddy.while_running: "finish"`), like the 22 look-ups. `voice_agent_spec.py` now fails if a tool that starts background work loses it.
+- The app sends the same single wake-up ping when a conversation starts, not only when Doddy comes to the front: no token and nothing of the user's, at most one in five minutes, and not for the translator. `VoiceSessionController.start`; not compiled here.
+
+**Not changed:**
+- The time to first sound depends on the agent's turn detection and the model. Turn detection is a live agent setting, changed only on the owner's word.
+- The size of what the model reads every turn is the subject of the groups below.
 
 ## Decision
 1. **Groups.** A tool may stand for several phone tools: `x_doddy.actions` maps each value of its required `action` parameter to one tool kept in `tools.json`. That tool carries `x_doddy.grouped_into`, and only the group goes on the live agent (`voice_agent_spec.py elevenlabs` leaves the grouped tools out, and `compare` reports one still on the agent as "detach it on the next sync").
