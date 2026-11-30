@@ -127,8 +127,11 @@ public enum Feature: String, CaseIterable, Sendable, Codable {
         case .parking: [VoiceToolName.parkingSpot]
         case .birthdays: [VoiceToolName.upcomingBirthdays]
         case .steps: [VoiceToolName.readSteps]
-        case .onlineAccounts: CloudToolName.all.subtracting(Feature.webSearch.tools).subtracting(Feature.claudeDocuments.tools)
-            .subtracting(Feature.flights.tools)
+        case .onlineAccounts:
+            // The account tools and their groups (GroupedVoiceTool, decision 2026-11-30-fewer-voice-tools).
+            { $0.union(GroupedVoiceTool.groups(within: $0)) }(
+                CloudToolName.all.subtracting(Feature.webSearch.tools).subtracting(Feature.claudeDocuments.tools)
+                    .subtracting(Feature.flights.tools))
         case .webSearch: [CloudToolName.webSearch, "news_search", "find_places", CloudToolName.planEvening]
         case .flights: CloudToolName.flightTools
         case .claudeDocuments: [CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow]

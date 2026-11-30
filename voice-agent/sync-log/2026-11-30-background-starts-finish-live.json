@@ -1,0 +1,18 @@
+{
+  "note": "Live tool edit of 30 Nov 2026 (owner: 'push the live tool change'; decision 2026-11-30-fewer-voice-tools, section 'Slow tools, call by call'). Two shared tools: only interruption_mode (and its deprecated twin disable_interruptions) changed; every other field was sent back exactly as read just before. Tool edits go live at once and make no agent version, so the agent's version is unchanged. Roll back by setting the 'before' values on each tool.",
+  "agent": "agent_0501m4et27vyeawrwqfdxxfszfa6",
+  "agent_version_unchanged": "agtvrsn_4101m8mwjyykfq29ykk77r2yatds",
+  "turn_setting_read": {"transcribe_on_disabled_interruptions": true},
+  "tools": {
+    "hand_over_errand (tool_0401m5y4xbkmegkaydf5p0sjfqqn)": {
+      "before": {"interruption_mode": "allow", "disable_interruptions": false},
+      "after": {"interruption_mode": "disable_during_tool", "disable_interruptions": true}
+    },
+    "find_products (tool_1401m8mwbsggesw8z19tmzzr8tjt)": {
+      "before": {"interruption_mode": "allow", "disable_interruptions": false},
+      "after": {"interruption_mode": "disable_during_tool", "disable_interruptions": true}
+    }
+  },
+  "not_changed": "make_something is not on the live agent; the calendar group waits for an app build with GroupedVoiceTool.",
+  "checked": "Each update's answer read back the new interruption_mode with the description, parameters, timeout and pre-tool speech as before. No conversation was held after the edit."
+}

@@ -252,6 +252,15 @@ def check_groups(tools):
         if x.get("runs_on") != "phone":
             errors.append(f"tool {name}: a group runs on the phone, where the app turns it into one tool")
         wanted = {"action"}
+        member_x = [by_name[t].get("x_doddy", {}) for t in actions.values() if t in by_name]
+        # A group asks the way its strictest tool does, so no action can lose a card by being grouped. Finishing while
+        # the user talks is only for a group whose every tool runs at once with no card (a card must stay answerable).
+        if member_x and all(m.get("ask") == member_x[0].get("ask") for m in member_x) and x.get("ask") != member_x[0].get("ask"):
+            errors.append(f"tool {name}: every tool it stands for is '{member_x[0].get('ask')}', so the group must be too")
+        if any(m.get("ask") != "runs_now" for m in member_x) and x.get("ask") == "runs_now":
+            errors.append(f"tool {name}: a group with a tool that asks can't run at once")
+        if x.get("while_running") == "finish" and any(m.get("ask") != "runs_now" or m.get("confirm_on_screen") for m in member_x):
+            errors.append(f"tool {name}: a group that finishes while the user talks may hold only tools that run at once")
         for action, target in actions.items():
             t = by_name.get(target)
             if t is None:
@@ -442,7 +451,8 @@ def check_app(tools, sources=APP_SOURCES):
             errors.append(f"tool {name}: only bookings and orders ({', '.join(sorted(STRONG_YES))}) are 'strong_yes_or_tap' (decision 2026-11-27-voice-first-doddy)")
         if (x.get("ask") == "tap") != (name in TAP_ONLY):
             errors.append(f"tool {name}: only money and bookings ({', '.join(sorted(TAP_ONLY))}) are 'tap'; every other card is 'yes_or_tap' (decision 2026-11-14-spoken-yes-and-fewer-cards)")
-        if runs_now and name not in RUNS_NOW:
+        group_targets = list(x.get("actions", {}).values())
+        if runs_now and name not in RUNS_NOW and not (group_targets and all(t in RUNS_NOW for t in group_targets)):
             errors.append(f"tool {name}: only the public lookups, translator start/stop, text_me, calls to the user's own phone, looks at the user's own things and Doddy's own small actions may run without asking (ADR-575, ADR-619, decisions 2026-11-09-restaurant-calls-one-tap, 2026-11-11-asked-for-runs-at-once and 2026-11-29-doddy-does-more-on-his-own); a tool that changes, sends, deletes, calls or pays keeps its card")
         if not runs_now and name in RUNS_NOW:
             errors.append(f"tool {name}: runs at once in the app (decision 2026-11-11-asked-for-runs-at-once), so x_doddy.ask must be 'runs_now'")

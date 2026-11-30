@@ -255,9 +255,12 @@ bad = []
 for t in json.load(open(sys.argv[1], encoding="utf-8"))["tools"]:
     x = t.get("x_doddy", {})
     name = t.get("name")
+    # A group (decision 2026-11-30-fewer-voice-tools) runs at once only when every tool it stands for is in RUNS_NOW.
+    members = list(x.get("actions", {}).values())
+    listed = name in RUNS_NOW or (bool(members) and all(m in RUNS_NOW for m in members))
     if x.get("ask") == "runs_now":
         # Never a card, and never anything outside the list; everything but the public lookups runs on the phone.
-        if x.get("confirm_on_screen") or name not in RUNS_NOW or (name in PHONE_ONLY and x.get("runs_on") != "phone"):
+        if x.get("confirm_on_screen") or not listed or ((name in PHONE_ONLY or members) and x.get("runs_on") != "phone"):
             bad.append(name)
         continue
     if x.get("runs_on") != "phone" or x.get("ask") not in ("tap", "yes_or_tap", "strong_yes_or_tap") or not x.get("confirm_on_screen"):

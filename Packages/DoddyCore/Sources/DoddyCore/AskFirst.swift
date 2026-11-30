@@ -210,6 +210,9 @@ public enum AskFirst {
             return true
         }
         if [VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe].contains(name) { return true }
+        // A group (GroupedVoiceTool) runs at once only when every tool it stands for does: the reads of an account.
+        let members = GroupedVoiceTool.members(of: name)
+        if !members.isEmpty { return members.allSatisfy { runsAtOnce($0) } }
         return CloudToolName.all.contains(name) && !CloudToolName.isWrite(name)
     }
 

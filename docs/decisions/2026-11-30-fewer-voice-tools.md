@@ -32,7 +32,7 @@ The averages above mix calls that waited for a person with calls that were slow:
 - **Server tools that are slow on their own:** `web_search` 2.8 to 4.9 s, `ask_claude` 4 to 15 s, `look_at_screen` 2 to 6 s. That time is the search provider and Claude, not the app. Doddy's server (`doddy`, Render free plan) also sleeps when idle and takes about 20 s to wake (ADR-686). The app pinged it awake only when Doddy came to the front, which a conversation started from the Action Button or the island may never do.
 
 **Fixed in the pull request that carries this change:**
-- `hand_over_errand`, `make_something` and `find_products` finish while the user talks (`x_doddy.while_running: "finish"`), like the 22 look-ups. `voice_agent_spec.py` now fails if a tool that starts background work loses it.
+- `hand_over_errand`, `make_something` and `find_products` finish while the user talks (`x_doddy.while_running: "finish"`), like the 22 look-ups. `voice_agent_spec.py` now fails if a tool that starts background work loses it. The two live tools were changed on 30 Nov 2026 on the owner's word ("push the live tool change"; `voice-agent/sync-log/2026-11-30-background-starts-finish-live.json`). `make_something` isn't on the live agent.
 - The app sends the same single wake-up ping when a conversation starts, not only when Doddy comes to the front: no token and nothing of the user's, at most one in five minutes, and not for the translator. `VoiceSessionController.start`; not compiled here.
 
 **Not changed:**
@@ -50,10 +50,18 @@ The averages above mix calls that waited for a person with calls that were slow:
 
 Why calendar first: it is the largest group of near-identical phone tools, and it is rarely used (6 calls in two months), so a mistake in the merge would reach few conversations. Google and Outlook calendars stay separate tools; online accounts are the next group to consider.
 
+**Second groups: the online accounts** (owner, 30 Nov 2026: "start with the prompt fix and then the tool groups"). The 34 Gmail, Outlook, Google Calendar, Notion and Todoist tools become 8, with each account's reads and its changes in separate groups. The reads (`gmail`: check, read; `outlook`: check, read, calendar; `notion`: search, read) run at once and keep finishing while the user talks. The changes (`gmail_change`, `outlook_change`, `google_calendar_change`, `notion_change`, `todoist_change`) keep their card and the server's approval. A mixed group could do neither: a card must stay answerable while it waits, so it can't finish over the user's words. `read_google_calendar`, `list_todoist_tasks`, `find_drive_file` and `create_drive_doc` stay single tools. The rules that keep grouping safe, in code:
+- A group runs at once only when every tool it stands for does (`AskFirst.runsAtOnce`, `voice_agent_spec.py`, `check_forbidden_capabilities.sh`).
+- A group's catalog entry is the strictest of its tools (`ToolCatalog.grouped`).
+- A group that finishes while the user talks holds only tools that run at once.
+
+With both groups the live agent would go from 141 function tools to 106. The rendered tool definitions shrink from 223,890 to 193,684 characters (`voice_agent_spec.py elevenlabs`, 147 → 110 tools in the repo spec).
+
 **Order for the live agent.** It changes only on the owner's word (`AGENTS.md`):
 1. An app build with this change reaches the phone (TestFlight).
 2. On the owner's word: create `calendar`, then detach the ten grouped tools, and apply the changed prompt passages and tool descriptions, logged in `voice-agent/README.md`.
-3. Compare with the baseline above over the next conversations: the agent's tool count, prompt size, time to first sound, wrong-tool and `said_cant` counts, and whether calendar requests still run.
+3. The same for the account groups once a build with them is on the phone: create the eight groups, detach the 34 tools, apply the account passages of the prompt and the descriptions of `propose_plan` and `list_todoist_tasks`.
+4. Compare with the baseline above over the next conversations: the agent's tool count, prompt size, time to first sound, wrong-tool and `said_cant` counts, and whether calendar requests still run.
 
 Syncing before step 1 would break the calendar on the phone: an older build answers `calendar` as unsupported.
 
