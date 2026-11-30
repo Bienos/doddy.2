@@ -117,6 +117,40 @@ final class GroupedVoiceToolTests: XCTestCase {
         XCTAssertEqual(name, "calendar")
     }
 
+    func testAnAccountGroupRunsAsItsToolWithTheSameApproval() {
+        // Reads run at once, changes keep the server's card: grouping changes neither (decision 2026-11-30-fewer-voice-tools).
+        let pairs: [(String, [String: Any], String, [String: Any])] = [
+            ("gmail", ["action": "check", "query": "is:unread"], "check_email", ["query": "is:unread"]),
+            ("gmail", ["action": "read", "query": "from:marta"], "read_email", ["query": "from:marta"]),
+            ("gmail_change", ["action": "send", "to": "anna@example.com", "subject": "Hej", "body": "Będę o 18"], "send_email",
+             ["to": "anna@example.com", "subject": "Hej", "body": "Będę o 18"]),
+            ("gmail_change", ["action": "trash", "query": "from:spam"], "trash_email", ["query": "from:spam"]),
+            ("outlook", ["action": "calendar", "from": "2026-12-01", "to": "2026-12-02"], "read_outlook_calendar",
+             ["from": "2026-12-01", "to": "2026-12-02"]),
+            ("notion_change", ["action": "append", "query": "Trip", "text": "Bilety"], "append_notion_page", ["query": "Trip", "text": "Bilety"]),
+            ("todoist_change", ["action": "complete", "task_id": "123"], "complete_todoist_task", ["task_id": "123"]),
+        ]
+        for (group, grouped, tool, own) in pairs {
+            let viaGroup = VoiceToolRequest.parse(name: group, parametersJSON: json(grouped))
+            let direct = VoiceToolRequest.parse(name: tool, parametersJSON: json(own))
+            XCTAssertEqual(viaGroup, direct, "\(group) → \(tool)")
+            XCTAssertEqual(AskFirst.need(for: viaGroup), AskFirst.need(for: direct), "\(group) → \(tool)")
+        }
+        for read in [VoiceToolName.gmail, VoiceToolName.outlook, VoiceToolName.notion] {
+            XCTAssertTrue(AskFirst.runsAtOnce(read), read)
+            XCTAssertEqual(ToolCatalog.descriptor(read)?.approval, .runsNow, read)
+        }
+        for change in [VoiceToolName.gmailChange, VoiceToolName.outlookChange, VoiceToolName.googleCalendarChange,
+                       VoiceToolName.notionChange, VoiceToolName.todoistChange, VoiceToolName.calendar] {
+            XCTAssertFalse(AskFirst.runsAtOnce(change), change)
+            XCTAssertNotEqual(ToolCatalog.descriptor(change)?.approval, .runsNow, change)
+        }
+        // A plan step can name an account group too (draft_email and add_todoist_task are plan steps).
+        let plan = PlanProposal.parse(parametersJSON: json(["steps": #"[{"tool":"todoist_change","action":"add","content":"Kupić mleko"}]"#]))
+        guard case .plan(let parsed) = plan else { return XCTFail("\(plan)") }
+        XCTAssertEqual(parsed.first?.toolName, "add_todoist_task")
+    }
+
     // MARK: The table against voice-agent/tools.json
 
     func testTheTableMatchesTheSpec() throws {

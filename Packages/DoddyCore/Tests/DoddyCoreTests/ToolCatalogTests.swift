@@ -125,7 +125,9 @@ final class ToolCatalogTests: XCTestCase {
                        AskFirst.publicLookups.union(AskFirst.ownLooks).union(AskFirst.ownSmallActions).union(AskFirst.ownChangesAtOnce)
                            .union(AskFirst.ownPhoneCallsAtOnce).union(OwnThingsVoice.atOnceTools).union(AppControlVoice.atOnceTools).union(AskFirst.backgroundWorkAtOnce)
                            .union([VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe])
-                           .union(CloudToolName.all.subtracting(CloudToolName.writes)),
+                           .union(CloudToolName.all.subtracting(CloudToolName.writes))
+                           // The reads of each account as one group (decision 2026-11-30-fewer-voice-tools).
+                           .union([VoiceToolName.gmail, VoiceToolName.outlook, VoiceToolName.notion]),
                        "public lookups, looks at the user's own things, Doddy's own small actions and own changes with Undo or that change nothing (step 2b), every read through Doddy's server, translator start and stop (ADR-619), and text_me to the user's own number (decision 2026-11-09-restaurant-calls-one-tap)")
         XCTAssertEqual(AskFirst.publicLookups, ["calculate", "convert_units", "convert_currency", "web_search", "news_search", "find_places",
                                                 "research_now", "plan_trip", "plan_evening", "geocode_place", "get_weather", "wikipedia_search", "wikipedia_summary"])
@@ -161,8 +163,12 @@ final class ToolCatalogTests: XCTestCase {
     func testAccountWritesAreExactlyTheServerApprovedOnes() {
         let writes = Set(ToolCatalog.all.filter { $0.effect == .accountWrite }.map(\.name))
         let serverApproved = Set(ToolCatalog.all.filter { $0.approval == .serverApproval }.map(\.name))
-        XCTAssertEqual(writes, CloudToolName.writes)
-        XCTAssertEqual(serverApproved, CloudToolName.writes)
+        // A group of account writes (decision 2026-11-30-fewer-voice-tools) is listed as one too, and only such a group.
+        let writeGroups = Set(GroupedVoiceTool.groups.keys.filter { GroupedVoiceTool.members(of: $0).isSubset(of: CloudToolName.writes) })
+        XCTAssertEqual(writeGroups, [VoiceToolName.gmailChange, VoiceToolName.outlookChange, VoiceToolName.googleCalendarChange,
+                                     VoiceToolName.notionChange, VoiceToolName.todoistChange])
+        XCTAssertEqual(writes, CloudToolName.writes.union(writeGroups))
+        XCTAssertEqual(serverApproved, CloudToolName.writes.union(writeGroups))
     }
 
     func testHandoffsShowACardExceptOpeningThePlanScreenAndDoddysOwnDrafts() {

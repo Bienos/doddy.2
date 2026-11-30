@@ -74,7 +74,7 @@ public enum ToolCatalog {
     /// Every tool in `voice-agent/tools.json`, by name. The `runs_on: web` tools are public
     /// lookups ElevenLabs runs itself (weather, Wikipedia). ASK-01 took them out because the app
     /// can't ask before them; since ADR-575 public lookups run at once, so they are back.
-    public static let all: [ToolDescriptor] = phone + cloud + web
+    public static let all: [ToolDescriptor] = phone + cloud + web + grouped
 
     /// Public lookups ElevenLabs runs on its own servers (ADR-575).
     public static let webLookups: Set<String> = ["geocode_place", "get_weather", "wikipedia_search", "wikipedia_summary"]
@@ -104,9 +104,6 @@ public enum ToolCatalog {
         // One row on this iPhone, a category only (ADR-440).
         .init(VoiceToolName.noteCapabilityGap, .localChange, .runsNow),
         // Calendar and Reminders.
-        // The ten below as one tool with an action (GroupedVoiceTool): each action runs as its own tool, with that
-        // tool's approval. The group itself is listed as a card, the strictest approval among its actions.
-        .init(VoiceToolName.calendar, .localChange, .card),
         .init(VoiceToolName.readCalendar, .lookup, .runsNow),
         .init(VoiceToolName.findFreeTime, .lookup, .runsNow),
         .init(VoiceToolName.createCalendarEvent, .localChange, .card),
@@ -246,6 +243,18 @@ public enum ToolCatalog {
         // An invoice draft on the card (ADR-677): nothing leaves the iPhone; issuing is the card's tap.
         .init(VoiceToolName.draftInvoice, .session, .runsNow),
     ]
+
+    /// A group (`GroupedVoiceTool`, decision 2026-11-30-fewer-voice-tools) is listed with the strictest approval among the
+    /// tools it stands for, so grouping never makes a change look like it runs at once: at once only when every tool
+    /// does, otherwise a card (the server's approval for an account's changes). Each call still runs as its own tool.
+    private static let grouped: [ToolDescriptor] = GroupedVoiceTool.groups.keys.sorted().map { name in
+        let members = (phone + cloud).filter { GroupedVoiceTool.members(of: name).contains($0.name) }
+        if members.allSatisfy({ $0.approval == .runsNow }) {
+            return ToolDescriptor(name, members.allSatisfy { $0.effect == .lookup } ? .lookup : .localChange, .runsNow)
+        }
+        if members.allSatisfy({ $0.effect == .accountWrite }) { return ToolDescriptor(name, .accountWrite, .serverApproval) }
+        return ToolDescriptor(name, .localChange, .card)
+    }
 
     /// From `CloudToolName`: a write is an account write behind the server's approval, the rest are reads.
     private static let cloud: [ToolDescriptor] = CloudToolName.all.sorted().map { name in

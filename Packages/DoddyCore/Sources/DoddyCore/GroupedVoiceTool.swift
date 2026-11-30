@@ -2,7 +2,9 @@ import Foundation
 
 /// One voice tool that stands for several (owner, 30 Nov 2026: "efficient, fast, reliable"; decision
 /// `2026-11-30-fewer-voice-tools`). The agent sees `calendar` with an `action` instead of ten calendar and reminder
-/// tools, so it reads fewer tool definitions on every turn and has fewer near-identical tools to pick between.
+/// tools, so it reads fewer tool definitions on every turn and has fewer near-identical tools to pick between. The
+/// online accounts are grouped the same way, one group for each account's reads and one for its changes, so the reads
+/// still finish while the user talks and every change keeps its card.
 ///
 /// Nothing about how a call is checked changes: the app swaps a grouped call for the one tool its action names, with
 /// only that tool's own arguments, before anything else looks at it. That tool's tier (runs at once, a card, a yes),
@@ -50,10 +52,70 @@ public enum GroupedVoiceTool {
             "delete_reminder": Target(VoiceToolName.deleteReminder, ["title"]),
             "move_reminders": Target(VoiceToolName.moveReminders, ["due_by", "to"]),
         ],
+        VoiceToolName.gmail: [
+            "check": Target("check_email", ["query", "max"]),
+            "read": Target("read_email", ["query"]),
+        ],
+        VoiceToolName.gmailChange: [
+            "draft": Target("draft_email", ["to", "subject", "body"]),
+            "draft_reply": Target("draft_email_reply", ["query", "body"]),
+            "send": Target("send_email", ["to", "subject", "body"]),
+            "reply": Target("reply_to_email", ["query", "body"]),
+            "forward": Target("forward_email", ["query", "to", "note"]),
+            "change": Target("change_email", ["query", "change"]),
+            "trash": Target("trash_email", ["query"]),
+        ],
+        VoiceToolName.outlook: [
+            "check": Target("check_outlook_email", ["query", "max"]),
+            "read": Target("read_outlook_email", ["query"]),
+            "calendar": Target("read_outlook_calendar", ["from", "to"]),
+        ],
+        VoiceToolName.outlookChange: [
+            "draft": Target("draft_outlook_email", ["to", "subject", "body"]),
+            "send": Target("send_outlook_email", ["to", "subject", "body"]),
+            "reply": Target("reply_outlook_email", ["query", "body"]),
+            "forward": Target("forward_outlook_email", ["query", "to", "note"]),
+            "move": Target("move_outlook_email", ["query", "to_folder"]),
+            "mark": Target("mark_outlook_email", ["query", "mark"]),
+            "add_event": Target("create_outlook_event", ["title", "start", "end", "location"]),
+            "change_event": Target("change_outlook_event", ["title", "start", "new_start", "new_end", "new_title"]),
+            "delete_event": Target("delete_outlook_event", ["title", "start"]),
+            "accept_invite": Target("accept_outlook_invite", ["title", "start", "tentative"]),
+            "decline_invite": Target("decline_outlook_invite", ["title", "start"]),
+        ],
+        VoiceToolName.googleCalendarChange: [
+            "add_event": Target("create_google_event", ["title", "start", "end", "location"]),
+            "change_event": Target("change_google_event", ["title", "start", "new_start", "new_end", "new_title"]),
+            "delete_event": Target("delete_google_event", ["title", "start"]),
+            "answer_invite": Target("answer_google_invite", ["title", "start", "answer"]),
+        ],
+        VoiceToolName.notion: [
+            "search": Target("search_notion", ["query"]),
+            "read": Target("read_notion_page", ["query"]),
+        ],
+        VoiceToolName.notionChange: [
+            "create": Target("create_notion_page", ["query", "title", "text"]),
+            "append": Target("append_notion_page", ["query", "text"]),
+            "trash": Target("trash_notion_page", ["query"]),
+        ],
+        VoiceToolName.todoistChange: [
+            "add": Target("add_todoist_task", ["content", "due", "due_lang"]),
+            "complete": Target("complete_todoist_task", ["task_id"]),
+            "move": Target("move_todoist_task", ["task_id", "due", "due_lang"]),
+            "rename": Target("rename_todoist_task", ["task_id", "content"]),
+        ],
     ]
 
     /// True for a grouped tool's name.
     public static func isGroup(_ name: String) -> Bool { groups[name] != nil }
+
+    /// The tools a group stands for (empty for a name that isn't a group).
+    public static func members(of name: String) -> Set<String> { Set(groups[name]?.values.map(\.tool) ?? []) }
+
+    /// The groups whose every tool is in `tools`: a feature that owns a group's tools owns the group too.
+    public static func groups(within tools: Set<String>) -> Set<String> {
+        Set(groups.keys.filter { !members(of: $0).isEmpty && members(of: $0).isSubset(of: tools) })
+    }
 
     /// The tool a grouped call runs as, with only that tool's arguments. A call that isn't grouped is `.notGrouped`.
     public static func expand(name: String, parametersJSON: Data) -> Expansion {

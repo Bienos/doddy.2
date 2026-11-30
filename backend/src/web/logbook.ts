@@ -26,7 +26,8 @@ export const LOGBOOK_SCHEMA = "doddy.logbook.day.v1";
  * every tool its catalog has, and a day naming a tool missing here is refused whole, so a tool joins both together.
  */
 export const LOGBOOK_TOOL_IDS = [
-  "search_memories", "save_memory", "calendar", "read_calendar", "find_free_time", "create_calendar_event", "create_reminder",
+  "search_memories", "save_memory", "calendar", "gmail", "gmail_change", "outlook", "outlook_change", "google_calendar_change",
+  "notion", "notion_change", "todoist_change", "read_calendar", "find_free_time", "create_calendar_event", "create_reminder",
   "change_calendar_event", "change_reminder", "delete_calendar_event", "delete_reminder", "undo_last",
   "delete_calendar_events", "move_reminders", "remind_me_about_note", "lookup_contact", "upcoming_birthdays",
   "calculate", "convert_units", "convert_currency", "set_timer", "set_alarm", "start_stopwatch", "stop_stopwatch",

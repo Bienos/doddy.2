@@ -9,6 +9,16 @@ public enum VoiceToolName {
     /// One tool with an `action` for the ten calendar and reminder tools (`GroupedVoiceTool`, decision
     /// 2026-11-30-fewer-voice-tools): the app runs it as the one tool the action names.
     public static let calendar = "calendar"
+    /// The online-account tools as groups with an `action` (`GroupedVoiceTool`, decision 2026-11-30-fewer-voice-tools): reads
+    /// and changes are separate groups, so the reads still finish while the user talks and every change keeps its card.
+    public static let gmail = "gmail"
+    public static let gmailChange = "gmail_change"
+    public static let outlook = "outlook"
+    public static let outlookChange = "outlook_change"
+    public static let googleCalendarChange = "google_calendar_change"
+    public static let notion = "notion"
+    public static let notionChange = "notion_change"
+    public static let todoistChange = "todoist_change"
     public static let createCalendarEvent = "create_calendar_event"
     public static let createReminder = "create_reminder"
     /// Doddy's own reminder about a saved note, at a time or a place (ADR-198). Not Apple Reminders.
