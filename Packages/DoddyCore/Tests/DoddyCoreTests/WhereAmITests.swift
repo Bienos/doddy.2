@@ -253,7 +253,7 @@ final class WhereAmITests: XCTestCase {
         XCTAssertEqual(tool.ask, .runsNow)
         XCTAssertFalse(tool.confirmOnScreen)
         XCTAssertEqual(tool.parameterNames, [])
-        for words in ["near me", "blisko mnie", "tutaj", "gdzie jestem", "find_places", "web_search", "get_weather", "never read"] {
+        for words in ["near me", "blisko mnie", "tutaj", "gdzie jestem", "places with near", "web_search", "get_weather", "never read"] {
             XCTAssertTrue(tool.description.localizedCaseInsensitiveContains(words), "\(words) missing from the description")
         }
     }
