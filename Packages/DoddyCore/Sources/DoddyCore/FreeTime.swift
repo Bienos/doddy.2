@@ -148,7 +148,7 @@ extension VoiceToolReply {
         if !allDay.isEmpty {
             lines.append("All-day events' titles, by day:\n" + ToolData.block(allDay))
         }
-        lines.append("Say only these gaps. Events in calendars not on this iPhone aren't counted. Nothing was booked; to add an event, use create_calendar_event.")
+        lines.append("Say only these gaps. Events in calendars not on this iPhone aren't counted. Nothing was booked; to add an event, use calendar with action add_event (or create_calendar_event).")
         return lines.joined(separator: "\n")
     }
 }

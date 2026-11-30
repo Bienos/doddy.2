@@ -19,8 +19,10 @@ final class CalendarPreTapRepliesTests: XCTestCase {
     }
 
     func testTheAgentIsToldWhatToDoNext() {
+        // Both an agent with the calendar group and one with the old tools are told how to read the day
+        // (decision 2026-11-30-fewer-voice-tools); reading runs at once since 11 Nov, so it no longer says it asks.
         XCTAssertTrue(VoiceToolReply.eventNotPrepared.contains("read_calendar"))
-        XCTAssertTrue(VoiceToolReply.eventNotPrepared.contains("asks the user first"))
+        XCTAssertTrue(VoiceToolReply.eventNotPrepared.contains("calendar with action read"))
         XCTAssertTrue(VoiceToolReply.reminderNotPrepared.contains("exact name"))
     }
 

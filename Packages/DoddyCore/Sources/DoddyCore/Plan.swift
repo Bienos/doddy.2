@@ -123,8 +123,17 @@ public enum PlanProposal {
         var steps: [PlanStep] = []
         for (index, item) in items.enumerated() {
             let number = index + 1
-            guard var fields = item as? [String: Any], let tool = fields.removeValue(forKey: "tool") as? String else {
+            guard var fields = item as? [String: Any], var tool = fields.removeValue(forKey: "tool") as? String else {
                 return .refused("failed: step \(number) of the plan has no tool. Nothing was done.")
+            }
+            // A step may name a group with its action ("calendar", add_event): it is checked and run as the tool the
+            // action names (GroupedVoiceTool, decision 2026-11-30-fewer-voice-tools). A step with no usable action keeps
+            // the group's name, which no plan allows.
+            if GroupedVoiceTool.isGroup(tool),
+               case .tool(let target, let arguments) = GroupedVoiceTool.expand(
+                   name: tool, parametersJSON: (try? JSONSerialization.data(withJSONObject: fields)) ?? Data("{}".utf8)) {
+                tool = target
+                fields = ((try? JSONSerialization.jsonObject(with: arguments)) as? [String: Any]) ?? [:]
             }
             guard PlanTool.allowed.contains(tool) else {
                 // The name is the agent's words (maybe no tool at all), so it follows as data (ToolData).

@@ -104,6 +104,9 @@ public enum ToolCatalog {
         // One row on this iPhone, a category only (ADR-440).
         .init(VoiceToolName.noteCapabilityGap, .localChange, .runsNow),
         // Calendar and Reminders.
+        // The ten below as one tool with an action (GroupedVoiceTool): each action runs as its own tool, with that
+        // tool's approval. The group itself is listed as a card, the strictest approval among its actions.
+        .init(VoiceToolName.calendar, .localChange, .card),
         .init(VoiceToolName.readCalendar, .lookup, .runsNow),
         .init(VoiceToolName.findFreeTime, .lookup, .runsNow),
         .init(VoiceToolName.createCalendarEvent, .localChange, .card),
