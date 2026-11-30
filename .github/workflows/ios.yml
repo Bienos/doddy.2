@@ -237,6 +237,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The required `ios-build` check for a pull request that can't reach the app (30 Nov 2026). Since the Macs were
+  # split in two (26 Nov), the job above is named by a matrix expression; when it is skipped the matrix never expands,
+  # so its check is reported under the raw expression and `ios-build` never appears. The `main` ruleset waits for
+  # `ios-build`, so a docs-only pull request could never merge (#569 had to wait for a code change). This job reports
+  # `ios-build` as passed exactly when `changes` decided no changed file reaches the app, as the comment above the
+  # job always said a skipped job would; whenever a file can reach the app, the real job runs and this one is skipped.
+  ios-build-not-needed:
+    name: ios-build
+    needs: [changes]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.mac != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: No changed file reaches the app
+        run: echo "scripts/ci_needs_mac.sh found no change that reaches the app build or its tests, so the Mac doesn't run."
+
   # No Release build here since 27 Nov 2026 (the ios-release job is gone): Xcode Cloud's archive compiles
   # Release for every merge to `main`, so a Release-only error shows up there, on that merge. Locally,
   # DODDY_RELEASE_BUILD=only (or =1) in scripts/ci.sh still builds it.
