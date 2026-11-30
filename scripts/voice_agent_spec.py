@@ -206,6 +206,8 @@ def check(tools, session, instructions):
         elif "http" in x:
             errors.append(f"{where}: phone tools must not have x_doddy.http")
 
+    errors += check_groups(tools)
+
     used = set(PLACEHOLDER.findall(instructions))
     declared = set(session.get("variables", {}))
     for name in sorted(used - declared):
@@ -226,6 +228,51 @@ def check(tools, session, instructions):
     if "vague answer" in instructions.lower():
         errors.append("instructions: must not ask for a vague answer about being human or an AI (DOD-03)")
     return errors
+
+
+def check_groups(tools):
+    """One tool with an action that stands for several (decision 2026-11-30-fewer-voice-tools, GroupedVoiceTool.swift):
+    x_doddy.actions maps each action to a tool kept in this file with x_doddy.grouped_into naming the group. The group
+    takes every argument of its tools and only those plus action; the grouped tools are not put on the live agent."""
+    errors = []
+    by_name = {t.get("name"): t for t in tools.get("tools", [])}
+    grouped = {}
+    for tool in tools.get("tools", []):
+        name, x = tool.get("name"), tool.get("x_doddy", {})
+        if "grouped_into" in x:
+            grouped[name] = x["grouped_into"]
+        if "actions" not in x:
+            continue
+        actions = x["actions"]
+        props = tool.get("parameters", {}).get("properties", {})
+        if props.get("action", {}).get("enum") != list(actions):
+            errors.append(f"tool {name}: parameter action must list exactly the x_doddy.actions keys, in order")
+        if tool.get("parameters", {}).get("required") != ["action"]:
+            errors.append(f"tool {name}: a group requires action and nothing else (each action's tool checks its own)")
+        if x.get("runs_on") != "phone":
+            errors.append(f"tool {name}: a group runs on the phone, where the app turns it into one tool")
+        wanted = {"action"}
+        for action, target in actions.items():
+            t = by_name.get(target)
+            if t is None:
+                errors.append(f"tool {name}: action {action} names {target}, which is not in tools.json")
+                continue
+            if t.get("x_doddy", {}).get("grouped_into") != name:
+                errors.append(f"tool {target}: x_doddy.grouped_into must be {name!r} (action {action})")
+            if t.get("x_doddy", {}).get("runs_on") != "phone":
+                errors.append(f"tool {target}: only phone tools can be grouped")
+            wanted |= set(t.get("parameters", {}).get("properties", {}))
+        if set(props) != wanted:
+            errors.append(f"tool {name}: parameters must be action plus every parameter of its tools; missing {sorted(wanted - set(props))}, extra {sorted(set(props) - wanted)}")
+    for name, group in grouped.items():
+        if name not in by_name.get(group, {}).get("x_doddy", {}).get("actions", {}).values():
+            errors.append(f"tool {name}: grouped_into {group!r}, but that group has no action for it")
+    return errors
+
+
+def live_tools(tools):
+    """The tools the live agent should have: every tool except those a group stands for."""
+    return [t for t in tools["tools"] if "grouped_into" not in t["x_doddy"]]
 
 
 TRANSLATOR_AGENT_SOURCES = {
@@ -507,11 +554,15 @@ def compare(tools, instructions, export, where="voice-agent/"):
     if export.get("prompt") is not None and export["prompt"].strip() != instructions.strip():
         diffs.append(f"prompt: live agent prompt differs from {where}instructions.md")
     live = {t["tool_config"]["name"]: t for t in export.get("tools", [])}
-    spec = {t["name"]: t for t in tools["tools"]}
+    spec = {t["name"]: t for t in live_tools(tools)}
+    grouped = {t["name"]: t["x_doddy"]["grouped_into"] for t in tools["tools"] if "grouped_into" in t["x_doddy"]}
     for name in sorted(set(spec) - set(live)):
         diffs.append(f"tool {name}: in spec, not on the live agent")
     for name in sorted(set(live) - set(spec)):
-        diffs.append(f"tool {name}: on the live agent, not in spec")
+        if name in grouped:
+            diffs.append(f"tool {name}: still on the live agent; {grouped[name]} stands for it now, so detach it on the next sync")
+        else:
+            diffs.append(f"tool {name}: on the live agent, not in spec")
     for name in sorted(set(spec) & set(live)):
         s, cfg = spec[name], live[name]["tool_config"]
         x = s["x_doddy"]
@@ -604,9 +655,10 @@ def main(argv):
         phone = [t["name"] for t in tools["tools"] if t["x_doddy"]["runs_on"] == "phone"]
         web = [t["name"] for t in tools["tools"] if t["x_doddy"]["runs_on"] == "web"]
         groups = "; ".join(f"{label}: {', '.join(names)}" for label, names in (("phone", phone), ("web", web)) if names)
-        print(f"PASS voice agent spec ({where}): {len(tools['tools'])} tools ({groups})")
+        agent_tools = len(live_tools(tools))
+        print(f"PASS voice agent spec ({where}): {len(tools['tools'])} tools ({groups}); {agent_tools} on the agent, the rest run through a group")
     elif cmd == "elevenlabs":
-        print(json.dumps([elevenlabs_tool(t) for t in tools["tools"]], ensure_ascii=False, indent=2))
+        print(json.dumps([elevenlabs_tool(t) for t in live_tools(tools)], ensure_ascii=False, indent=2))
     else:
         if len(argv) < 3:
             print("compare needs an export file")

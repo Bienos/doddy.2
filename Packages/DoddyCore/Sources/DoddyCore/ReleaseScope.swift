@@ -277,7 +277,7 @@ public struct ReleaseScope: Equatable, Sendable {
         VoiceToolName.pinNote, VoiceToolName.snoozeNoteReminder,
         // Steering the app by voice (`AppControlVoice`); a screen this build hides doesn't open.
         VoiceToolName.openScreen, VoiceToolName.changeSetting,
-        VoiceToolName.readCalendar, VoiceToolName.findFreeTime, VoiceToolName.createCalendarEvent,
+        VoiceToolName.calendar, VoiceToolName.readCalendar, VoiceToolName.findFreeTime, VoiceToolName.createCalendarEvent,
         VoiceToolName.changeCalendarEvent, VoiceToolName.deleteCalendarEvent, VoiceToolName.deleteCalendarEvents,
         VoiceToolName.createReminder, VoiceToolName.changeReminder, VoiceToolName.deleteReminder,
         VoiceToolName.moveReminders, VoiceToolName.undoLast,

@@ -295,7 +295,7 @@ extension VoiceToolReply {
     /// is the way to see them, and that asks first.
     public static let eventNotPrepared =
         "not changed: Doddy couldn't prepare that change to an event, so no card was shown. Nothing changed. "
-        + "Ask the user for the event's exact title and its start, or call read_calendar for that day (that asks the user first), then try once more."
+        + "Ask the user for the event's exact title and its start, or read the calendar for that day (calendar with action read, or read_calendar), then try once more."
 
     public static let eventChangeInvalid = "failed: that change doesn't make sense (the end would be before the start, or nothing would change). Nothing changed. Ask the user what they want."
 

@@ -34,7 +34,7 @@ public enum VoiceWaitActivity: String, Sendable, CaseIterable {
         case "get_weather": .checkingWeather
         // plan_trip reads the trip and searches Kiwi.com, up to 30 s: "Looking it up…", with no new wording.
         case "wikipedia_search", "wikipedia_summary", "plan_trip": .lookingUp
-        case "read_calendar", "read_google_calendar", "read_outlook_calendar", "find_free_time": .checkingCalendar
+        case "calendar", "read_calendar", "read_google_calendar", "read_outlook_calendar", "find_free_time": .checkingCalendar
         default: nil
         }
     }

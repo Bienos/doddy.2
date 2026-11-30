@@ -3124,9 +3124,23 @@ final class VoiceSessionController {
     /// `attempt` is the start the call arrived in. From here on every card, screen change and
     /// result checks it (ADR-458): `propose` and `reply` for all of them, and the places below that
     /// change the screen or a list after an `await`.
-    private func handle(_ call: ClientToolCallEvent, attempt: Int) async {
+    private func handle(_ received: ClientToolCallEvent, attempt: Int) async {
         // A call still queued when the user tapped End runs nothing (review H9).
         guard isLive, attempt == startAttempt else { return }
+        // A grouped tool ("calendar" with an action) runs as the one tool its action names, before anything below looks
+        // at it, so that tool's lock check, switch, tier and card apply unchanged (GroupedVoiceTool, decision
+        // 2026-11-30-fewer-voice-tools).
+        let call: ClientToolCallEvent
+        switch GroupedVoiceTool.expand(name: received.toolName, parametersJSON: received.parametersData) {
+        case .notGrouped:
+            call = received
+        case .tool(let name, let parameters):
+            call = ClientToolCallEvent(toolName: name, toolCallId: received.toolCallId, parametersData: parameters, eventId: 0,
+                                       expectsResponse: true)
+        case .invalid(let reason):
+            await reply(received.toolCallId, VoiceToolReply.failed("The request was incomplete (\(reason))."), isError: true)
+            return
+        }
         callOwners.record(call.toolCallId, attempt: attempt)
         callsAsReceived[call.toolCallId] = (call.toolName, call.parametersData)
         interruptedWrites.started(id: call.toolCallId, name: call.toolName)

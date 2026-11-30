@@ -21,11 +21,12 @@ export const LOGBOOK_SCHEMA = "doddy.logbook.day.v1";
 
 /**
  * The voice agent's tool ids (voice-agent/tools.json, 138 with research_now, plan_trip, where_am_i, plan_evening, call_me_every_morning, stop_morning_calls, call_contact the eight own-things tools, open_screen and change_setting of decision 2026-11-27-voice-first-doddy). A test reads that file and fails
- * if this list and the file disagree, so a new tool can't be counted before it is listed here. The iPhone counts
+ * if this list and the file disagree, so a new tool can't be counted before it is listed here. `calendar` stands for ten of
+ * them (decision 2026-11-30-fewer-voice-tools); the iPhone counts each call under the tool its action names. The iPhone counts
  * every tool its catalog has, and a day naming a tool missing here is refused whole, so a tool joins both together.
  */
 export const LOGBOOK_TOOL_IDS = [
-  "search_memories", "save_memory", "read_calendar", "find_free_time", "create_calendar_event", "create_reminder",
+  "search_memories", "save_memory", "calendar", "read_calendar", "find_free_time", "create_calendar_event", "create_reminder",
   "change_calendar_event", "change_reminder", "delete_calendar_event", "delete_reminder", "undo_last",
   "delete_calendar_events", "move_reminders", "remind_me_about_note", "lookup_contact", "upcoming_birthdays",
   "calculate", "convert_units", "convert_currency", "set_timer", "set_alarm", "start_stopwatch", "stop_stopwatch",

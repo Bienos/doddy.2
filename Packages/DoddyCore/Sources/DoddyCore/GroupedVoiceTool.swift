@@ -1,0 +1,74 @@
+import Foundation
+
+/// One voice tool that stands for several (owner, 30 Nov 2026: "efficient, fast, reliable"; decision
+/// `2026-11-30-fewer-voice-tools`). The agent sees `calendar` with an `action` instead of ten calendar and reminder
+/// tools, so it reads fewer tool definitions on every turn and has fewer near-identical tools to pick between.
+///
+/// Nothing about how a call is checked changes: the app swaps a grouped call for the one tool its action names, with
+/// only that tool's own arguments, before anything else looks at it. That tool's tier (runs at once, a card, a yes),
+/// its connection switch, the lock check and its handler are the ones it always had. The old tool names keep working,
+/// so an agent that still has them and one that has `calendar` both run on the same app build.
+public enum GroupedVoiceTool {
+    /// What one action runs: the tool, and the arguments that tool takes (every other argument is dropped).
+    public struct Target: Equatable, Sendable {
+        public let tool: String
+        public let arguments: Set<String>
+
+        public init(_ tool: String, _ arguments: Set<String>) {
+            self.tool = tool
+            self.arguments = arguments
+        }
+    }
+
+    /// A grouped call, swapped for the tool it names.
+    public enum Expansion: Equatable, Sendable {
+        /// Not a grouped tool: run the call as it came.
+        case notGrouped
+        /// Run this tool with these arguments.
+        case tool(name: String, parametersJSON: Data)
+        /// A grouped tool with no action, an unknown one, or arguments that aren't a JSON object. Nothing runs.
+        case invalid(reason: String)
+    }
+
+    /// Group name → action → target. `GroupedVoiceToolTests` checks this against `voice-agent/tools.json`: the
+    /// group's `action` enum equals these actions, and each target's arguments equal that tool's own parameters.
+    public static let groups: [String: [String: Target]] = [
+        VoiceToolName.calendar: [
+            "read": Target(VoiceToolName.readCalendar, ["range", "from", "to"]),
+            "free_time": Target(VoiceToolName.findFreeTime, ["from", "to", "min_minutes", "earliest", "latest"]),
+            "add_event": Target(VoiceToolName.createCalendarEvent,
+                                ["title", "start", "end", "all_day", "location", "notes", "said_time", "repeat", "repeat_until"]),
+            "change_event": Target(VoiceToolName.changeCalendarEvent,
+                                   ["title", "start", "new_start", "new_end", "new_location", "add_note", "new_title",
+                                    "replace_notes", "clear_notes"]),
+            "delete_event": Target(VoiceToolName.deleteCalendarEvent, ["title", "start"]),
+            "clear_time": Target(VoiceToolName.deleteCalendarEvents, ["from", "to"]),
+            "add_reminder": Target(VoiceToolName.createReminder, ["title", "due", "notes", "said_time", "repeat", "repeat_until"]),
+            "change_reminder": Target(VoiceToolName.changeReminder,
+                                      ["title", "new_due", "done", "add_note", "priority", "move_to_list", "new_title",
+                                       "repeat", "repeat_until", "replace_notes", "clear_notes"]),
+            "delete_reminder": Target(VoiceToolName.deleteReminder, ["title"]),
+            "move_reminders": Target(VoiceToolName.moveReminders, ["due_by", "to"]),
+        ],
+    ]
+
+    /// True for a grouped tool's name.
+    public static func isGroup(_ name: String) -> Bool { groups[name] != nil }
+
+    /// The tool a grouped call runs as, with only that tool's arguments. A call that isn't grouped is `.notGrouped`.
+    public static func expand(name: String, parametersJSON: Data) -> Expansion {
+        guard let actions = groups[name] else { return .notGrouped }
+        let choices = actions.keys.sorted().joined(separator: ", ")
+        guard let object = (try? JSONSerialization.jsonObject(with: parametersJSON.isEmpty ? Data("{}".utf8) : parametersJSON))
+            as? [String: Any]
+        else { return .invalid(reason: "the arguments are not an object") }
+        guard let raw = object["action"] as? String else { return .invalid(reason: "missing action (one of \(choices))") }
+        let action = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let target = actions[action] else { return .invalid(reason: "unknown action \(raw) (one of \(choices))") }
+        let kept = object.filter { target.arguments.contains($0.key) }
+        guard let data = try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys]) else {
+            return .invalid(reason: "the arguments could not be read")
+        }
+        return .tool(name: target.tool, parametersJSON: data)
+    }
+}

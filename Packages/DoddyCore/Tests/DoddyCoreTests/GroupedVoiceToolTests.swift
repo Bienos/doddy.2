@@ -1,0 +1,141 @@
+import Foundation
+import XCTest
+@testable import DoddyCore
+
+/// `calendar` with an action runs as exactly one of the ten calendar and reminder tools, with that tool's own
+/// arguments and approval (decision 2026-11-30-fewer-voice-tools).
+final class GroupedVoiceToolTests: XCTestCase {
+    private let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    private func json(_ object: [String: Any]) -> Data {
+        try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    }
+
+    private func object(_ data: Data) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private func specTools() throws -> [[String: Any]] {
+        let data = try Data(contentsOf: repoRoot.appendingPathComponent("voice-agent/tools.json"))
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try XCTUnwrap(root["tools"] as? [[String: Any]])
+    }
+
+    // MARK: Expansion
+
+    func testAToolThatIsNotGroupedRunsAsItCame() {
+        XCTAssertEqual(GroupedVoiceTool.expand(name: "read_calendar", parametersJSON: json(["range": "today"])), .notGrouped)
+        XCTAssertFalse(GroupedVoiceTool.isGroup("read_calendar"))
+        XCTAssertTrue(GroupedVoiceTool.isGroup(VoiceToolName.calendar))
+    }
+
+    func testEachActionRunsAsItsToolWithOnlyThatToolsArguments() {
+        let expansion = GroupedVoiceTool.expand(
+            name: "calendar",
+            parametersJSON: json(["action": "add_reminder", "title": "Zapłacić czynsz", "due": "2026-12-01T09:00",
+                                  "range": "today", "new_start": "2026-12-02T10:00"]))
+        guard case .tool(let name, let parameters) = expansion else { return XCTFail("\(expansion)") }
+        XCTAssertEqual(name, "create_reminder")
+        let arguments = object(parameters)
+        XCTAssertEqual(Set(arguments.keys), ["title", "due"], "action and other actions' arguments are dropped")
+        XCTAssertEqual(arguments["title"] as? String, "Zapłacić czynsz")
+    }
+
+    func testEveryActionNamesTheToolItStandsFor() {
+        let expected = [
+            "read": "read_calendar", "free_time": "find_free_time", "add_event": "create_calendar_event",
+            "change_event": "change_calendar_event", "delete_event": "delete_calendar_event",
+            "clear_time": "delete_calendar_events", "add_reminder": "create_reminder", "change_reminder": "change_reminder",
+            "delete_reminder": "delete_reminder", "move_reminders": "move_reminders",
+        ]
+        XCTAssertEqual(GroupedVoiceTool.groups[VoiceToolName.calendar]?.mapValues(\.tool), expected)
+        for (action, tool) in expected {
+            guard case .tool(let name, _) = GroupedVoiceTool.expand(name: "calendar", parametersJSON: json(["action": action])) else {
+                return XCTFail(action)
+            }
+            XCTAssertEqual(name, tool, action)
+        }
+    }
+
+    func testBooleansAndNumbersSurviveTheSwap() {
+        guard case .tool(_, let parameters) = GroupedVoiceTool.expand(
+            name: "calendar", parametersJSON: json(["action": "change_reminder", "title": "Czynsz", "done": true])) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(object(parameters)["done"] as? Bool, true)
+        guard case .tool(_, let free) = GroupedVoiceTool.expand(
+            name: "calendar", parametersJSON: json(["action": "free_time", "from": "2026-12-01", "min_minutes": 60])) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(object(free)["min_minutes"] as? Int, 60)
+    }
+
+    func testANoActionAnUnknownOneOrABrokenCallRunsNothing() {
+        for data in [json([:]), json(["title": "x"]), json(["action": "book_flight"]), json(["action": 3]), Data("[1]".utf8),
+                     Data("not json".utf8)] {
+            guard case .invalid = GroupedVoiceTool.expand(name: "calendar", parametersJSON: data) else {
+                return XCTFail(String(decoding: data, as: UTF8.self))
+            }
+        }
+        XCTAssertEqual(
+            GroupedVoiceTool.expand(name: "calendar", parametersJSON: Data()),
+            .invalid(reason: "missing action (one of add_event, add_reminder, change_event, change_reminder, clear_time, delete_event, delete_reminder, free_time, move_reminders, read)"))
+        // The action is read the way a model may write it.
+        guard case .tool(let name, _) = GroupedVoiceTool.expand(name: "calendar", parametersJSON: json(["action": " Read "])) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(name, "read_calendar")
+    }
+
+    // MARK: The request and its approval are the target tool's
+
+    func testAGroupedCallParsesExactlyLikeItsTool() {
+        let now = Date(timeIntervalSince1970: 1_796_000_000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Warsaw")!
+        let pairs: [([String: Any], String, [String: Any])] = [
+            (["action": "read", "range": "today"], "read_calendar", ["range": "today"]),
+            (["action": "add_event", "title": "Dentysta", "start": "2026-12-03T10:00"], "create_calendar_event",
+             ["title": "Dentysta", "start": "2026-12-03T10:00"]),
+            (["action": "add_reminder", "title": "Czynsz", "due": "2026-12-03T09:00"], "create_reminder",
+             ["title": "Czynsz", "due": "2026-12-03T09:00"]),
+            (["action": "delete_reminder", "title": "Czynsz"], "delete_reminder", ["title": "Czynsz"]),
+            (["action": "clear_time", "from": "2026-12-03", "to": "2026-12-03"], "delete_calendar_events",
+             ["from": "2026-12-03", "to": "2026-12-03"]),
+        ]
+        for (grouped, tool, own) in pairs {
+            let viaGroup = VoiceToolRequest.parse(name: "calendar", parametersJSON: json(grouped), now: now, calendar: calendar)
+            let direct = VoiceToolRequest.parse(name: tool, parametersJSON: json(own), now: now, calendar: calendar)
+            XCTAssertEqual(viaGroup, direct, tool)
+            XCTAssertEqual(AskFirst.need(for: viaGroup, calendar: calendar), AskFirst.need(for: direct, calendar: calendar), tool)
+        }
+        guard case .invalid(let name, _) = VoiceToolRequest.parse(name: "calendar", parametersJSON: json([:])) else {
+            return XCTFail()
+        }
+        XCTAssertEqual(name, "calendar")
+    }
+
+    // MARK: The table against voice-agent/tools.json
+
+    func testTheTableMatchesTheSpec() throws {
+        let tools = try specTools()
+        let byName = Dictionary(uniqueKeysWithValues: tools.compactMap { tool in (tool["name"] as? String).map { ($0, tool) } })
+        for (group, actions) in GroupedVoiceTool.groups {
+            let tool = try XCTUnwrap(byName[group], "\(group) is not in tools.json")
+            let parameters = try XCTUnwrap(tool["parameters"] as? [String: Any])
+            let properties = try XCTUnwrap(parameters["properties"] as? [String: Any])
+            let action = try XCTUnwrap(properties["action"] as? [String: Any])
+            XCTAssertEqual(Set(action["enum"] as? [String] ?? []), Set(actions.keys), group)
+            let x = try XCTUnwrap(tool["x_doddy"] as? [String: Any])
+            XCTAssertEqual(x["actions"] as? [String: String], actions.mapValues(\.tool), group)
+            for (name, target) in actions {
+                let own = try XCTUnwrap(byName[target.tool], target.tool)
+                let ownProperties = ((own["parameters"] as? [String: Any])?["properties"] as? [String: Any]) ?? [:]
+                XCTAssertEqual(Set(ownProperties.keys), target.arguments, "\(group).\(name): the arguments of \(target.tool)")
+                XCTAssertEqual((own["x_doddy"] as? [String: Any])?["grouped_into"] as? String, group, target.tool)
+            }
+        }
+    }
+}

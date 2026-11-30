@@ -6,6 +6,9 @@ public enum VoiceToolName {
     public static let searchMemories = "search_memories"
     public static let saveMemory = "save_memory"
     public static let readCalendar = "read_calendar"
+    /// One tool with an `action` for the ten calendar and reminder tools (`GroupedVoiceTool`, decision
+    /// 2026-11-30-fewer-voice-tools): the app runs it as the one tool the action names.
+    public static let calendar = "calendar"
     public static let createCalendarEvent = "create_calendar_event"
     public static let createReminder = "create_reminder"
     /// Doddy's own reminder about a saved note, at a time or a place (ADR-198). Not Apple Reminders.
@@ -429,6 +432,11 @@ public enum VoiceToolRequest: Equatable, Sendable {
         // Online-account arguments are checked by Doddy's server (ADR-209).
         if !CloudToolName.all.contains(name), let (key, limit) = args.firstTooLong() {
             return .invalid(name: name, reason: "\(key) is longer than \(limit) characters")
+        }
+        switch GroupedVoiceTool.expand(name: name, parametersJSON: parametersJSON) {
+        case .notGrouped: break
+        case .tool(let target, let arguments): return parse(name: target, parametersJSON: arguments, now: now, calendar: calendar)
+        case .invalid(let reason): return .invalid(name: name, reason: reason)
         }
         switch name {
         case VoiceToolName.searchMemories:
