@@ -3763,5 +3763,11 @@
   "What Doddy passes on": "Co Doddy przekaże",
   "Then Doddy says, word for word:": "Potem Doddy mówi, słowo w słowo:",
   "Call and pass it on": "Zadzwoń i przekaż",
-  "Doddy listens to one short reply and tells you. He agrees to nothing.": "Doddy wysłucha jednej krótkiej odpowiedzi i Ci ją przekaże. Na nic się nie zgadza."
+  "Doddy listens to one short reply and tells you. He agrees to nothing.": "Doddy wysłucha jednej krótkiej odpowiedzi i Ci ją przekaże. Na nic się nie zgadza.",
+  "Couldn't load how Doddy may reach you. %@": "Nie udało się wczytać, jak Doddy może się z Tobą kontaktować. %@",
+  "Notifications from Doddy": "Powiadomienia od Doddy’ego",
+  "Texts when a notification can't reach me": "SMS-y, gdy powiadomienie do mnie nie dotrze",
+  "Texts also need your verified number with Texts from Doddy on.": "SMS-y wymagają też zweryfikowanego numeru i włączonych SMS-ów od Doddy’ego.",
+  "When Doddy reaches you": "Kiedy Doddy sam się odzywa",
+  "Doddy tells you himself when a task he worked on is done, a call he made has an answer, a file is ready or a price you watch drops. A notification first; a text to your own number only when a notification can't reach you, never in quiet hours and only a few a day. Neither says what the task found: that waits in the app. Turning notifications off also stops news and deal alerts.": "Doddy sam daje znać, gdy skończy zadanie, rozmowa, którą przeprowadził, ma odpowiedź, plik jest gotowy albo spadnie cena, której pilnujesz. Najpierw powiadomienie; SMS na Twój numer tylko wtedy, gdy powiadomienie do Ciebie nie dotrze, nigdy w godzinach ciszy i tylko kilka dziennie. Żadne z nich nie mówi, co znalazło zadanie: to czeka w aplikacji. Wyłączenie powiadomień wyłącza też alerty o wiadomościach i promocjach."
 }

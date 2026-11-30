@@ -349,6 +349,7 @@ struct CallsOptionsPage: View {
 
     var body: some View {
         Form {
+            reachOutSection
             if let s = model.settings {
                 memorySection(s)
                 textsSection(s)
@@ -380,6 +381,36 @@ struct CallsOptionsPage: View {
             Text("Memory on calls")
         } footer: {
             Text("Off by default. When on, an encrypted copy of your memories is kept on the Doddy messaging server so Doddy can answer from them on a call, after your PIN. The server can read this copy in order to answer, so it is not end-to-end encrypted. What Doddy reads out is processed by ElevenLabs. Turning this off deletes the copy.")
+        }
+    }
+
+    /// Doddy reaching you on his own (decision 2026-11-30-doddy-reaches-you): the two switches as the server has them,
+    /// never assumed. A notification first; a text only when no notification can reach you; otherwise it waits here.
+    @ViewBuilder
+    private var reachOutSection: some View {
+        Section {
+            if let r = model.reachOut {
+                Toggle("Notifications from Doddy", isOn: Binding(
+                    get: { r.notifications },
+                    set: { on in Task { await model.setReachOut(notifications: on) } }))
+                    .accessibilityIdentifier("reachOut.notifications")
+                Toggle("Texts when a notification can't reach me", isOn: Binding(
+                    get: { r.texts },
+                    set: { on in Task { await model.setReachOut(texts: on) } }))
+                    .accessibilityIdentifier("reachOut.texts")
+                if r.texts, !r.textsPossible {
+                    Label("Texts also need your verified number with Texts from Doddy on.", systemImage: "info.circle")
+                        .font(.footnote)
+                }
+            } else if let problem = model.reachOutProblem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(Theme.error)
+                Button("Try again") { Task { await model.refresh() } }
+            }
+        } header: {
+            Text("When Doddy reaches you")
+        } footer: {
+            Text("Doddy tells you himself when a task he worked on is done, a call he made has an answer, a file is ready or a price you watch drops. A notification first; a text to your own number only when a notification can't reach you, never in quiet hours and only a few a day. Neither says what the task found: that waits in the app. Turning notifications off also stops news and deal alerts.")
         }
     }
 

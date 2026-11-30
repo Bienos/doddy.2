@@ -12,6 +12,10 @@ final class CallsModel {
     private(set) var textSettings: TextSettings?
     /// Why the texts settings couldn't be loaded, or nil. A failed load never reads as "not set up".
     private(set) var textsProblem: String?
+    /// How Doddy may reach the user on his own (decision 2026-11-30-doddy-reaches-you); nil until the server answered.
+    private(set) var reachOut: ReachOutSettings?
+    /// Why those switches couldn't be loaded, or nil. A failed load never shows a switch as on or off.
+    private(set) var reachOutProblem: String?
     /// The exported history, ready to share, after Export phone and text history.
     private(set) var historyFile: URL?
     private(set) var notes: [CallNote] = []
@@ -62,6 +66,13 @@ final class CallsModel {
                 self.textsProblem = String(
                     format: NSLocalizedString("Couldn't load the settings for texts to Doddy. %@", comment: ""), Self.text(for: error))
             }
+            do {
+                self.reachOut = try await client.reachOutSettings()
+                self.reachOutProblem = nil
+            } catch {
+                self.reachOutProblem = String(
+                    format: NSLocalizedString("Couldn't load how Doddy may reach you. %@", comment: ""), Self.text(for: error))
+            }
             // The inbox holds notes from calls and from texts (ADR-753).
             if settings.available.inbound || self.textSettings?.available.notes == true {
                 do {
@@ -94,6 +105,12 @@ final class CallsModel {
     func removePIN() async { await change { try await $0.removeCallPIN() } }
     func setInbound(_ on: Bool) async { await change { try await $0.setInboundCalls(on) } }
     func setOutbound(_ on: Bool) async { await change { try await $0.setOutboundConsent(on) } }
+
+    /// One of the two switches for Doddy reaching the user on his own; the switches then show what the server kept.
+    func setReachOut(notifications: Bool? = nil, texts: Bool? = nil) async {
+        guard let client else { return }
+        await run { self.reachOut = try await client.setReachOut(notifications: notifications, texts: texts) }
+    }
 
     /// On: switch the copy on, then upload what is on the phone now. Off: the server deletes it.
     /// If the upload fails after the server switched the copy on, the switch shows on (as the

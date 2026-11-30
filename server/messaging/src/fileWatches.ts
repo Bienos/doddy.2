@@ -7,8 +7,8 @@ import type pg from "pg";
 import { z } from "zod";
 import type { TextCipher } from "./crypto.js";
 import { inTransaction, type Db } from "./db.js";
-import { canPush, enqueue } from "./outbox.js";
 import type { PushSender } from "./providers/types.js";
+import { asText, reachOut } from "./reachOut.js";
 
 export const MAX_OPEN_WATCHES = 10;
 /** A file is asked about this often. The backend's reply is a few bytes. */
@@ -163,7 +163,9 @@ async function finish(db: Db, id: string, state: "notified" | "gone", now: Date)
 
 /** One push with a fixed sentence, never a file name or any words of the file; dropped if no device can receive it. */
 async function notify(ctx: FileWatchContext, c: pg.PoolClient, row: WatchRow, kind: "ready" | "failed", now: Date) {
-  if (ctx.push && await canPush(c, row.account_id)) {
-    await enqueue(c, row.account_id, ["push"], pushText(kind, row.language), now, `file-watch:${row.id}`, { cipher: ctx.cipher });
-  }
+  await reachOut(c, {
+    accountId: row.account_id, source: "file_watch", pushKey: `file-watch:${row.id}`, textKey: `file-watch-text:${row.id}`,
+    pushBody: pushText(kind, row.language), textBody: asText(pushText(kind, row.language)),
+    now, cipher: ctx.cipher, pushConfigured: !!ctx.push,
+  });
 }

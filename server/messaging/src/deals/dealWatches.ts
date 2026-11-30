@@ -27,6 +27,7 @@ import { warsawDay } from "./chains/common.js";
 import { normalize } from "./match.js";
 import { itemOffers, type DealsDeps, type ProductFacts } from "./service.js";
 import type { Offer, ReadChain } from "./types.js";
+import { reachOutSettings } from "../reachOut.js";
 
 export const ITEM_MAX = 60;
 export const MAX_PRICE_MINOR = 10_000_000;
@@ -368,6 +369,8 @@ export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<str
 async function queuePush(c: pg.PoolClient, ctx: DealWatchContext, accountId: string, language: "pl" | "en", key: string, now: Date):
   Promise<"push" | "no_push" | "cap"> {
   if (!ctx.push || !(await canPush(c, accountId))) return "no_push";
+  // The user's "Notifications from Doddy" switch (reachOut.ts); deal alerts are never texted, like radar alerts.
+  if (!(await reachOutSettings(c, accountId)).push) return "no_push";
   if (await pushesLastDay(c, accountId, now) >= ctx.settings.pushesPerDay) return "cap";
   try {
     await enqueue(c, accountId, ["push"], pushText(language), now, key, { cipher: ctx.cipher });

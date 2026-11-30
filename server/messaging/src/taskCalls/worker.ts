@@ -2,7 +2,6 @@
 // safe to run in several processes at once: rows are claimed with SKIP LOCKED, leases or guarded updates.
 import { canonicalJson } from "./payload.js";
 import { inTransaction } from "../db.js";
-import { canPush, enqueue } from "../outbox.js";
 import { hmacSha256 } from "../crypto.js";
 import type { TaskCallContext } from "./context.js";
 import { purgePayload, receipt } from "./cases.js";
@@ -12,6 +11,7 @@ import { endHalfJoined } from "./takeover.js";
 import { onStatus, queueConversationDeletion } from "./webhooks.js";
 import type { CallPayload } from "./payload.js";
 import { advanceTask, expireTasks } from "./tasks.js";
+import { reachOut } from "../reachOut.js";
 
 const LIVE = "state IN ('dialing','ringing','connecting','in_progress') OR (state = 'unknown' AND settled_at IS NULL)";
 const RESULT_LEASE_MS = 5 * 60_000;
@@ -233,10 +233,12 @@ async function buildAndStore(ctx: TaskCallContext, r: ResultRow) {
     if (!isRetryableOutcome(result.outcome) || r.attempt_no >= 3) {
       await c.query("UPDATE call_cases SET state = 'finished', updated_at = $2 WHERE id = $1 AND state = 'active'", [r.case_id, now]);
     }
-    if (ctx.push && await canPush(c, r.account_id)) {
-      // Never the answer itself: only that one is waiting.
-      await enqueue(c, r.account_id, ["push"], "Doddy skończył rozmowę. Odpowiedź czeka w aplikacji.", now, `call-result:${r.attempt_id}`, { cipher: ctx.cipher });
-    }
+    // Never the answer itself: only that one is waiting (a notification, or a text when none can reach the user).
+    await reachOut(c, {
+      accountId: r.account_id, source: "call_result", pushKey: `call-result:${r.attempt_id}`, textKey: `call-result-text:${r.attempt_id}`,
+      pushBody: "Doddy skończył rozmowę. Odpowiedź czeka w aplikacji.", textBody: "Doddy: skończyłem rozmowę. Odpowiedź czeka w aplikacji.",
+      now, cipher: ctx.cipher, pushConfigured: !!ctx.push,
+    });
   });
   ctx.log("call result ready", { attemptId: r.attempt_id, outcome: result.outcome, confidence: result.confidence, source: result.source });
 }

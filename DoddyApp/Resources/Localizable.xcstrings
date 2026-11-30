@@ -16767,6 +16767,17 @@
         }
       }
     },
+    "Couldn't load how Doddy may reach you. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać, jak Doddy może się z Tobą kontaktować. %@"
+          }
+        }
+      }
+    },
     "Couldn't load the settings for texts to Doddy. %@": {
       "extractionState": "manual",
       "localizations": {
@@ -25532,6 +25543,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Doddy przekaże to HomeKit od razu. Powie, że się udało, tylko jeśli HomeKit to potwierdzi."
+          }
+        }
+      }
+    },
+    "Doddy tells you himself when a task he worked on is done, a call he made has an answer, a file is ready or a price you watch drops. A notification first; a text to your own number only when a notification can't reach you, never in quiet hours and only a few a day. Neither says what the task found: that waits in the app. Turning notifications off also stops news and deal alerts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doddy sam daje znać, gdy skończy zadanie, rozmowa, którą przeprowadził, ma odpowiedź, plik jest gotowy albo spadnie cena, której pilnujesz. Najpierw powiadomienie; SMS na Twój numer tylko wtedy, gdy powiadomienie do Ciebie nie dotrze, nigdy w godzinach ciszy i tylko kilka dziennie. Żadne z nich nie mówi, co znalazło zadanie: to czeka w aplikacji. Wyłączenie powiadomień wyłącza też alerty o wiadomościach i promocjach."
           }
         }
       }
@@ -55041,6 +55063,17 @@
         }
       }
     },
+    "Notifications from Doddy": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiadomienia od Doddy’ego"
+          }
+        }
+      }
+    },
     "Notifications show a short list; tap it and the links are below. Texts include up to three links and may cost the usual SMS rate. With both off, your news is kept here in the app only and nothing is sent.": {
       "extractionState": "manual",
       "localizations": {
@@ -82963,6 +82996,17 @@
         }
       }
     },
+    "Texts also need your verified number with Texts from Doddy on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS-y wymagają też zweryfikowanego numeru i włączonych SMS-ów od Doddy’ego."
+          }
+        }
+      }
+    },
     "Texts aren't on. Verify your number and turn on texts first.": {
       "extractionState": "manual",
       "localizations": {
@@ -83110,6 +83154,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "SMS-y do Doddy’ego nie są jeszcze skonfigurowane na serwerze Doddy’ego."
+          }
+        }
+      }
+    },
+    "Texts when a notification can't reach me": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS-y, gdy powiadomienie do mnie nie dotrze"
           }
         }
       }
@@ -103705,6 +103760,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kiedy Doddy dzwoni"
+          }
+        }
+      }
+    },
+    "When Doddy reaches you": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiedy Doddy sam się odzywa"
           }
         }
       }

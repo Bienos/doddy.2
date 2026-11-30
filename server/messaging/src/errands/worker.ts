@@ -11,13 +11,13 @@
 import type pg from "pg";
 import { sameBytes } from "../crypto.js";
 import { inTransaction } from "../db.js";
-import { canPush, enqueue, SmsDailyLimit, smsNumber } from "../outbox.js";
-import { DEFAULT_TIME_ZONE, inQuietHours } from "../quietHours.js";
+import { smsNumber } from "../outbox.js";
 import { resultAad, type ErrandContext } from "./context.js";
 import type { ResearchOutcome } from "./researcher.js";
 import { contentDigest, resultDigest, resultJson } from "./schema.js";
 import { decryptContent, wipeContent } from "./service.js";
 import { recordProgress, type ProgressUpdate } from "./progress.js";
+import { reachOut } from "../reachOut.js";
 
 export const MAX_CONCURRENT_RUNS = 3;
 /** A running errand this long past its time limit has lost its worker. */
@@ -158,19 +158,13 @@ export const TEXT_FALLBACK = {
  * carries words from the errand.
  */
 async function push(c: pg.PoolClient, ctx: ErrandContext, accountId: string, id: string, kind: "done" | "failed", language: string, now: Date) {
-  if (ctx.push && await canPush(c, accountId)) {
-    await enqueue(c, accountId, ["push"], pushText(kind, language), now, `errand-result:${id}`, { cipher: ctx.cipher });
-    return;
-  }
-  if (inQuietHours(now, DEFAULT_TIME_ZONE) || !(await smsNumber(c, accountId))) return;
-  const text = language === "pl" ? TEXT_FALLBACK[kind].pl : TEXT_FALLBACK[kind].en;
-  try {
-    await enqueue(c, accountId, ["sms"], text, now, `errand-result-text:${id}`, { cipher: ctx.cipher });
-  } catch (err) {
-    // At the daily cap the result still waits in the app; the errand itself is finished.
-    if (!(err instanceof SmsDailyLimit)) throw err;
-    ctx.log("errand: result text over the daily cap", { errandId: id });
-  }
+  // The shared rule since 30 Nov 2026 (reachOut.ts): the user's switches, their own time zone for quiet hours, and at
+  // most UNASKED_TEXTS_PER_DAY unasked texts. The result always waits in the app as well.
+  await reachOut(c, {
+    accountId, source: "errand", pushKey: `errand-result:${id}`, textKey: `errand-result-text:${id}`,
+    pushBody: pushText(kind, language), textBody: language === "pl" ? TEXT_FALLBACK[kind].pl : TEXT_FALLBACK[kind].en,
+    now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { errandId: id }),
+  });
 }
 
 /** Stores the outcome and queues the push in one transaction. A user's Cancel wins over a late result. */

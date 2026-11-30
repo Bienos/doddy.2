@@ -20,6 +20,7 @@ import { phoneRoutes } from "./routes/phone.js";
 import { updateRoutes } from "./routes/updates.js";
 import { textRoutes } from "./routes/texts.js";
 import { textSettingsRoutes } from "./routes/textSettings.js";
+import { reachOutRoutes } from "./routes/reachOut.js";
 import { twilioWebhookRoutes } from "./routes/twilioWebhooks.js";
 import { twilioVoiceRoutes } from "./routes/twilioVoice.js";
 import { scheduledCallRoutes } from "./routes/scheduledCalls.js";
@@ -275,6 +276,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(updateRoutes(deps));
   await app.register(textRoutes(deps));
   await app.register(textSettingsRoutes(deps));
+  await app.register(reachOutRoutes(deps));
   await app.register(twilioWebhookRoutes(deps));
   await app.register(twilioVoiceRoutes(deps));
   await app.register(callRoutes(deps));
