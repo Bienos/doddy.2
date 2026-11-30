@@ -119,7 +119,6 @@ public enum GroupedVoiceTool {
             "create": Target("create_list", ["name", "items", "template"]),
         ],
         VoiceToolName.clock: [
-            "set_timer": Target("set_timer", ["minutes", "seconds", "label"]),
             "set_alarm": Target("set_alarm", ["time", "repeat", "label"]),
             "list_alarms": Target("list_alarms", []),
             "start_stopwatch": Target("start_stopwatch", ["label"]),

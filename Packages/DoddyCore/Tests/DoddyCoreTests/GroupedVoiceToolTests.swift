@@ -158,7 +158,7 @@ final class GroupedVoiceToolTests: XCTestCase {
             ("list", ["action": "read", "list": "Zakupy"], "read_list", ["list": "Zakupy"]),
             ("list", ["action": "untick_all", "list": "Pakowanie"], "untick_all", ["list": "Pakowanie"]),
             ("list_change", ["action": "remove", "list": "Zakupy", "items": ["chleb"]], "remove_from_list", ["list": "Zakupy", "items": ["chleb"]]),
-            ("clock", ["action": "set_timer", "minutes": 10, "label": "makaron"], "set_timer", ["minutes": 10, "label": "makaron"]),
+            ("clock", ["action": "set_alarm", "time": "2026-12-01T07:00", "label": "praca"], "set_alarm", ["time": "2026-12-01T07:00", "label": "praca"]),
             ("clock", ["action": "check_focus"], "check_focus", [:]),
             ("note", ["action": "delete", "note": "Kod do bramy 1234"], "delete_note", ["note": "Kod do bramy 1234"]),
             ("note_reminder", ["action": "cancel_reminder", "note": "Leki"], "cancel_note_reminder", ["note": "Leki"]),
@@ -180,6 +180,12 @@ final class GroupedVoiceToolTests: XCTestCase {
         }
         // pause_resume has its own `action` parameter, so it can't be grouped; it stays a tool of its own.
         XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(VoiceToolName.pauseResume))
+        // A timer stays its own tool: in the agent tests a clock group with set_timer sent "minutnik" to a calendar reminder
+        // 2 times in 10 (decision 2026-11-30-fewer-voice-tools).
+        XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(VoiceToolName.setTimer))
+        guard case .invalid = GroupedVoiceTool.expand(name: VoiceToolName.clock, parametersJSON: json(["action": "set_timer", "minutes": 10])) else {
+            return XCTFail("clock must not run set_timer")
+        }
     }
 
     func testLookUpsAndCallsToTheUserRunAsTheirToolsWithTheSameApproval() {

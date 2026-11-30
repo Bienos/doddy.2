@@ -58,7 +58,7 @@ Why calendar first: it is the largest group of near-identical phone tools, and i
 With both groups the live agent would go from 141 function tools to 106. The rendered tool definitions shrink from 223,890 to 193,684 characters (`voice_agent_spec.py elevenlabs`, 147 → 110 tools in the repo spec).
 
 **Third groups: lists, clocks and notes** (owner, 30 Nov 2026: "yes do 1, 2 and 3"). 25 tools become 5:
-- `list` (read, add, tick, add_ingredients, rename, delete, clear_ticked, untick_all) and `clock` (timer, alarm, alarms, stopwatch, focus, wind-down) run at once.
+- `list` (read, add, tick, add_ingredients, rename, delete, clear_ticked, untick_all) and `clock` (alarm, alarms, stopwatch, focus, wind-down) run at once. `set_timer` was in `clock` until the branch tests below showed it lose to `calendar`; it is its own tool again.
 - `note` (change, delete) runs at once.
 - `list_change` (remove, create) and `note_reminder` (remind, cancel_reminder) keep their cards.
 
@@ -83,7 +83,15 @@ Left out on purpose:
 - `book_flight`, `call_places`, `call_contact`, `text_contact` and `tell_by_phone` reach other people or pay; each keeps its own name and its strong yes or card.
 - `where_am_i`, `lookup_contact` and `upcoming_birthdays`, `read_steps` and `read_health_week`: each pair spans two feature switches.
 
-The group descriptions keep each tool's instructions, so the rendered spec shrinks less in characters than in tools: 90 → 81 tools, 175,947 → 171,163 characters (`voice_agent_spec.py elevenlabs`, measured as compact JSON). The live agent would go from about 86 to about 77.
+The group descriptions keep each tool's instructions, so the rendered spec shrinks less in characters than in tools: 90 → 82 tools, 175,947 → 171,998 characters (`voice_agent_spec.py elevenlabs`, measured as compact JSON; 82 counts `set_timer` back as its own tool, below).
+
+**Tested on an ElevenLabs branch before anything goes live** (owner, 30 Nov 2026: "yes do 2 and 3"). Branch `test-groups-short-prompt-2026-11-30` (`agtbrch_6201m8qbbsw5enq9rpg9p1b7m5f8`, no traffic) holds the next config: every group, the short prompt and 75 tools against the live 141, same model (`gpt-6-luna`, fast tier). The group tools exist in the workspace for it, unattached to the live agent; tools whose wording changed have branch-only copies, because a shared tool can't be changed without changing it live. The 19 cases in `voice-agent/tests/main-agent.json` ran on both, each twice or three times:
+- Live agent: 38 of 38 runs passed.
+- Branch, first run: 32 of 38. The short prompt had dropped two lines of the long one, so recipes went to `ask_claude` (2) and a capital was looked up on Wikipedia (1); `clock` and `numbers` lost to `calendar` (2; "minutnik" became a calendar reminder); one case expected `web_search` where `news_search` was a fair answer (the case was changed).
+- Fixed in this change: the prompt says again that recipes and well-known facts need no tool and names where timers, alarms, lists and notes go; `calendar` and `clock` say that a timer is never a reminder. After that, 56 of 57, and the one miss was again a timer filed as a reminder (2 of 10 on a timer-only rerun).
+- So **`set_timer` stays a tool of its own**, outside `clock`: a timer that never rings is worse than one more tool. With that, 56 of 57: every routing case passed; the one miss is the test's judge reading "No…. Lizbona." (the 3-second filler, then the right answer) as no answer.
+
+None of this changed the live agent.
 
 **Order for the live agent.** It changes only on the owner's word (`AGENTS.md`):
 1. An app build with this change reaches the phone (TestFlight).
