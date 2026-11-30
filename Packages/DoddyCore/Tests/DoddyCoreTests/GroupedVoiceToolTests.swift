@@ -182,6 +182,53 @@ final class GroupedVoiceToolTests: XCTestCase {
         XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(VoiceToolName.pauseResume))
     }
 
+    func testLookUpsAndCallsToTheUserRunAsTheirToolsWithTheSameApproval() {
+        // Decision 2026-11-30-fewer-voice-tools, fourth groups: look-ups at once, the morning-call setup behind its card.
+        let pairs: [(String, [String: Any], String, [String: Any])] = [
+            ("flights", ["action": "search", "from": "Warszawa", "to": "Barcelona", "departure_date": "2026-12-12", "flex_days": 1],
+             "find_flights", ["from": "Warszawa", "to": "Barcelona", "departure_date": "2026-12-12", "flex_days": 1]),
+            ("flights", ["action": "bookable", "from": "WAW", "to": "LHR", "departure_date": "2026-12-12", "child_ages": ["7"], "flex_days": 2],
+             "find_bookable_flights", ["from": "WAW", "to": "LHR", "departure_date": "2026-12-12", "child_ages": ["7"]]),
+            ("flights", ["action": "booking", "offer_id": "off_1"], "check_flight_booking", ["offer_id": "off_1"]),
+            ("places", ["action": "find", "query": "apteka", "near": "Mokotów, Warszawa"], "find_places", ["query": "apteka", "near": "Mokotów, Warszawa"]),
+            ("places", ["action": "evening", "what": "kino", "area": "Kraków", "day": "tomorrow"], "plan_evening", ["what": "kino", "area": "Kraków", "day": "tomorrow"]),
+            ("numbers", ["action": "math", "expression": "80 * 15%"], "calculate", ["expression": "80 * 15%"]),
+            ("numbers", ["action": "units", "value": 5, "from": "mi", "to": "km"], "convert_units", ["value": 5, "from": "mi", "to": "km"]),
+            ("numbers", ["action": "currency", "amount": 50, "from": "EUR", "to": "PLN"], "convert_currency", ["amount": 50, "from": "EUR", "to": "PLN"]),
+            ("call_me", ["action": "now"], "call_me_now", [:]),
+            ("call_me", ["action": "later", "time": "2026-12-01T18:00", "reason": "Ciasto", "said_time": "o szóstej"],
+             "call_me_later", ["time": "2026-12-01T18:00", "reason": "Ciasto", "said_time": "o szóstej"]),
+            ("call_me", ["action": "every_morning", "time": "08:00", "days": "weekdays"], "call_me_every_morning", ["time": "08:00", "days": "weekdays"]),
+            ("call_me", ["action": "stop_mornings"], "stop_morning_calls", [:]),
+            ("following", ["action": "follow", "name": "CPK"], "follow_news", ["name": "CPK"]),
+            ("following", ["action": "stop", "name": "CPK"], "unfollow_news", ["name": "CPK"]),
+        ]
+        for (group, grouped, tool, own) in pairs {
+            let viaGroup = VoiceToolRequest.parse(name: group, parametersJSON: json(grouped))
+            let direct = VoiceToolRequest.parse(name: tool, parametersJSON: json(own))
+            XCTAssertEqual(viaGroup, direct, "\(group) → \(tool)")
+            XCTAssertEqual(AskFirst.need(for: viaGroup), AskFirst.need(for: direct), "\(group) → \(tool)")
+        }
+        // An argument of another action is dropped: flex_days belongs to search, not to bookable (checked above).
+        for atOnce in [VoiceToolName.flights, VoiceToolName.places, VoiceToolName.numbers, VoiceToolName.following] {
+            XCTAssertTrue(AskFirst.runsAtOnce(atOnce), atOnce)
+        }
+        // call_me holds the morning-call setup, which has a card, so the group as a whole asks; its now and later
+        // actions still run at once, because the app runs each action as its own tool.
+        XCTAssertFalse(AskFirst.runsAtOnce(VoiceToolName.callMe))
+        XCTAssertEqual(ToolCatalog.descriptor(VoiceToolName.callMe)?.approval, .card)
+        // Each group comes and goes with the one feature switch its tools belong to.
+        XCTAssertTrue(Feature.flights.tools.contains(VoiceToolName.flights))
+        XCTAssertTrue(Feature.webSearch.tools.contains(VoiceToolName.places))
+        XCTAssertTrue(ReleaseScope.coreTools.contains(VoiceToolName.numbers))
+        XCTAssertTrue(Feature.phoneCalls.tools.contains(VoiceToolName.callMe))
+        XCTAssertTrue(Feature.following.tools.contains(VoiceToolName.following))
+        // book_flight keeps its strong yes as a tool of its own; web_search, the most used look-up, stays on its own too.
+        XCTAssertFalse(GroupedVoiceTool.isGroup(CloudToolName.bookFlight))
+        XCTAssertTrue(GroupedVoiceTool.groups.values.allSatisfy { !$0.values.map(\.tool).contains(CloudToolName.bookFlight) })
+        XCTAssertTrue(GroupedVoiceTool.groups.values.allSatisfy { !$0.values.map(\.tool).contains(CloudToolName.webSearch) })
+    }
+
     // MARK: The table against voice-agent/tools.json
 
     func testTheTableMatchesTheSpec() throws {

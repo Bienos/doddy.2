@@ -72,10 +72,23 @@ None of these groups finishes while the user talks, unlike the account reads: th
 
 With all three batches the rendered spec goes from 147 to 90 tools (223,890 → 177,222 characters), and the live agent from 141 to about 86.
 
+**Fourth groups: look-ups and calls to the user** (owner, 30 Nov 2026: "yes do 2 and 3", the look-up groups). 14 tools become 5, and each group's tools belong to one feature switch, so hiding a feature in Settings hides its group (`ReleaseScope`):
+- `flights` (search, bookable, booking) and `places` (find, evening) run at once and finish while the user talks, like the tools they stand for. `booking` (`check_flight_booking`) gains that: it only reads.
+- `numbers` (math, units, currency) and `following` (follow, stop) run at once.
+- `call_me` (now, later, every_morning, stop_mornings) is a card group because the morning-call setup has a card; now, later and stop still run at once, because the app runs each action as its own tool.
+
+Left out on purpose:
+- `web_search`, the most used look-up, stays a tool of its own.
+- `ask_claude`, `make_document`, `research_now`, `hand_over_errand`, `make_something` and `plan_trip` stay apart: the agent tests pin which of them a request goes to (a recipe isn't sent to `ask_claude`, a weekend plan isn't handed to the background), and one tool with six actions would blur that.
+- `book_flight`, `call_places`, `call_contact`, `text_contact` and `tell_by_phone` reach other people or pay; each keeps its own name and its strong yes or card.
+- `where_am_i`, `lookup_contact` and `upcoming_birthdays`, `read_steps` and `read_health_week`: each pair spans two feature switches.
+
+The group descriptions keep each tool's instructions, so the rendered spec shrinks less in characters than in tools: 90 → 81 tools, 175,947 → 171,163 characters (`voice_agent_spec.py elevenlabs`, measured as compact JSON). The live agent would go from about 86 to about 77.
+
 **Order for the live agent.** It changes only on the owner's word (`AGENTS.md`):
 1. An app build with this change reaches the phone (TestFlight).
 2. On the owner's word: create `calendar`, then detach the ten grouped tools, and apply the changed prompt passages and tool descriptions, logged in `voice-agent/README.md`.
-3. The same for the account groups, and for the list, clock and note groups, once a build with them is on the phone: create the eight groups, detach the 34 tools, apply the account passages of the prompt and the descriptions of `propose_plan` and `list_todoist_tasks`.
+3. The same for the account groups, the list, clock and note groups and the look-up groups, once a build with them is on the phone: create the groups, detach the tools they stand for (`voice_agent_spec.py compare` lists both), and apply the changed prompt passages and tool descriptions (among them `propose_plan`, `list_todoist_tasks`, `book_flight`, `call_places`, `where_am_i`, `open_food_app` and `hand_over_errand`).
 4. Compare with the baseline above over the next conversations: the agent's tool count, prompt size, time to first sound, wrong-tool and `said_cant` counts, and whether calendar requests still run.
 
 Syncing before step 1 would break the calendar on the phone: an older build answers `calendar` as unsupported.

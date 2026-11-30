@@ -25,6 +25,12 @@ public enum VoiceToolName {
     public static let clock = "clock"
     public static let note = "note"
     public static let noteReminder = "note_reminder"
+    /// Look-ups and calls to the user as groups with an `action` (decision 2026-11-30-fewer-voice-tools, fourth groups).
+    public static let flights = "flights"
+    public static let places = "places"
+    public static let numbers = "numbers"
+    public static let callMe = "call_me"
+    public static let following = "following"
     public static let createCalendarEvent = "create_calendar_event"
     public static let createReminder = "create_reminder"
     /// Doddy's own reminder about a saved note, at a time or a place (ADR-198). Not Apple Reminders.
