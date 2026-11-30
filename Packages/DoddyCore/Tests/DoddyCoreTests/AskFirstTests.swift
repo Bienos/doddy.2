@@ -199,7 +199,8 @@ final class AskFirstTests: XCTestCase {
                 .union(CloudToolName.all.subtracting(CloudToolName.writes))
                 // The reads of each account as one group (decision 2026-11-30-fewer-voice-tools).
                 .union([VoiceToolName.gmail, VoiceToolName.outlook, VoiceToolName.notion,
-                        VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note]))
+                        VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note,
+                        VoiceToolName.flights, VoiceToolName.places, VoiceToolName.numbers, VoiceToolName.following]))
         // The catalog knows the same tools, so "every other tool" is every other tool the app has.
         for tool in ToolCatalog.all {
             XCTAssertEqual(AskFirst.runsAtOnce(tool.name), specRunsNow.contains(tool.name), tool.name)

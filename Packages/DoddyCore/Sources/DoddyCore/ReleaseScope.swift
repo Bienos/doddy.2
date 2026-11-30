@@ -132,12 +132,14 @@ public enum Feature: String, CaseIterable, Sendable, Codable {
             { $0.union(GroupedVoiceTool.groups(within: $0)) }(
                 CloudToolName.all.subtracting(Feature.webSearch.tools).subtracting(Feature.claudeDocuments.tools)
                     .subtracting(Feature.flights.tools))
-        case .webSearch: [CloudToolName.webSearch, "news_search", "find_places", CloudToolName.planEvening]
-        case .flights: CloudToolName.flightTools
+        // A feature that owns all of a group's tools owns the group (decision 2026-11-30-fewer-voice-tools).
+        case .webSearch: { $0.union(GroupedVoiceTool.groups(within: $0)) }(
+                Set<String>([CloudToolName.webSearch, "news_search", "find_places", CloudToolName.planEvening]))
+        case .flights: CloudToolName.flightTools.union(GroupedVoiceTool.groups(within: CloudToolName.flightTools))
         case .claudeDocuments: [CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow]
         case .deals: [VoiceToolName.findDeals]
         case .errands: [VoiceToolName.handOverErrand, VoiceToolName.checkErrands, VoiceToolName.cancelTask, VoiceToolName.deleteTask]
-        case .following: [VoiceToolName.followNews, VoiceToolName.unfollowNews]
+        case .following: [VoiceToolName.followNews, VoiceToolName.unfollowNews, VoiceToolName.following]
         case .health: [VoiceToolName.readHealthWeek]
         case .trainingPlan: [VoiceToolName.openTrainingPlan]
         case .homeKit: [VoiceToolName.controlHome]
@@ -147,7 +149,8 @@ public enum Feature: String, CaseIterable, Sendable, Codable {
         // Doddy's own phone number (ADR-750 to 755): a text to the person's own number goes with the
         // texts, a call now or booked for later with the calls.
         case .updates: [VoiceToolName.textMe, VoiceToolName.textContact]
-        case .phoneCalls: [VoiceToolName.callMeLater, VoiceToolName.callMeNow, VoiceToolName.callMeEveryMorning, VoiceToolName.stopMorningCalls]
+        case .phoneCalls: [VoiceToolName.callMeLater, VoiceToolName.callMeNow, VoiceToolName.callMeEveryMorning, VoiceToolName.stopMorningCalls,
+                           VoiceToolName.callMe]
         case .invoices: [VoiceToolName.draftInvoice]
         case .studio: [VoiceToolName.makeSomething]
         case .payments: [PaymentToolName.payForPage]

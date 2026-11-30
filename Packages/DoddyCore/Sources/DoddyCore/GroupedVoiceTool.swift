@@ -119,7 +119,6 @@ public enum GroupedVoiceTool {
             "create": Target("create_list", ["name", "items", "template"]),
         ],
         VoiceToolName.clock: [
-            "set_timer": Target("set_timer", ["minutes", "seconds", "label"]),
             "set_alarm": Target("set_alarm", ["time", "repeat", "label"]),
             "list_alarms": Target("list_alarms", []),
             "start_stopwatch": Target("start_stopwatch", ["label"]),
@@ -138,6 +137,34 @@ public enum GroupedVoiceTool {
         VoiceToolName.noteReminder: [
             "remind": Target("remind_me_about_note", ["note", "list", "due", "place", "when_leaving", "repeat", "said_time", "ring"]),
             "cancel_reminder": Target("cancel_note_reminder", ["note"]),
+        ],
+        // Fourth groups: each group's tools belong to one feature switch (ReleaseScope), so hiding a feature hides its group.
+        VoiceToolName.flights: [
+            "search": Target(CloudToolName.findFlights,
+                             ["from", "to", "departure_date", "return_date", "flex_days", "adults", "children", "infants", "cabin",
+                              "direct_only", "max_price_pln"]),
+            "bookable": Target(CloudToolName.findBookableFlights,
+                               ["from", "to", "departure_date", "return_date", "adults", "child_ages", "cabin", "direct_only"]),
+            "booking": Target(CloudToolName.checkFlightBooking, ["offer_id"]),
+        ],
+        VoiceToolName.places: [
+            "find": Target("find_places", ["query", "near"]),
+            "evening": Target(CloudToolName.planEvening, ["what", "area", "day", "time", "party_size", "budget"]),
+        ],
+        VoiceToolName.numbers: [
+            "math": Target(VoiceToolName.calculate, ["expression"]),
+            "units": Target(VoiceToolName.convertUnits, ["value", "from", "to"]),
+            "currency": Target(VoiceToolName.convertCurrency, ["amount", "from", "to"]),
+        ],
+        VoiceToolName.callMe: [
+            "now": Target(VoiceToolName.callMeNow, []),
+            "later": Target(VoiceToolName.callMeLater, ["time", "reason", "said_time"]),
+            "every_morning": Target(VoiceToolName.callMeEveryMorning, ["time", "days"]),
+            "stop_mornings": Target(VoiceToolName.stopMorningCalls, []),
+        ],
+        VoiceToolName.following: [
+            "follow": Target(VoiceToolName.followNews, ["topic", "name", "words", "alert_words", "tell_me", "daily_time"]),
+            "stop": Target(VoiceToolName.unfollowNews, ["name"]),
         ],
     ]
 

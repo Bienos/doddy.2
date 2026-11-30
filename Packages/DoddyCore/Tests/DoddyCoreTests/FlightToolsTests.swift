@@ -27,7 +27,8 @@ final class FlightToolsTests: XCTestCase {
     }
 
     func testFlightToolsBelongToTheFlightsFeatureOnly() {
-        XCTAssertEqual(Feature.flights.tools, CloudToolName.flightTools)
+        // The feature owns its tools and the `flights` group that stands for them (decision 2026-11-30-fewer-voice-tools).
+        XCTAssertEqual(Feature.flights.tools, CloudToolName.flightTools.union([VoiceToolName.flights]))
         XCTAssertTrue(Feature.onlineAccounts.tools.isDisjoint(with: CloudToolName.flightTools))
         XCTAssertNil(ReleaseScope.shipping.hiddenFeature(forTool: CloudToolName.bookFlight))
     }
