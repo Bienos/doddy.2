@@ -159,7 +159,7 @@ final class GroupedVoiceToolTests: XCTestCase {
             ("list", ["action": "untick_all", "list": "Pakowanie"], "untick_all", ["list": "Pakowanie"]),
             ("list_change", ["action": "remove", "list": "Zakupy", "items": ["chleb"]], "remove_from_list", ["list": "Zakupy", "items": ["chleb"]]),
             ("clock", ["action": "set_alarm", "time": "2026-12-01T07:00", "label": "praca"], "set_alarm", ["time": "2026-12-01T07:00", "label": "praca"]),
-            ("clock", ["action": "check_focus"], "check_focus", [:]),
+            ("clock", ["action": "check_stopwatch"], "check_stopwatch", [:]),
             ("note", ["action": "delete", "note": "Kod do bramy 1234"], "delete_note", ["note": "Kod do bramy 1234"]),
             ("note_reminder", ["action": "cancel_reminder", "note": "Leki"], "cancel_note_reminder", ["note": "Leki"]),
         ]
@@ -185,6 +185,10 @@ final class GroupedVoiceToolTests: XCTestCase {
         XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(VoiceToolName.setTimer))
         guard case .invalid = GroupedVoiceTool.expand(name: VoiceToolName.clock, parametersJSON: json(["action": "set_timer", "minutes": 10])) else {
             return XCTFail("clock must not run set_timer")
+        }
+        // Focus and wind-down left the live agent on 1 Dec 2026 (owner); the group no longer offers them.
+        for gone in ["start_focus", "stop_focus", "check_focus", "start_wind_down", "stop_wind_down"] {
+            XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.clock).contains(gone), gone)
         }
     }
 
