@@ -208,7 +208,8 @@ describe("call-backs against real Postgres", { skip: dbSkip }, () => {
   });
 
   test("call-backs count towards the server's daily cap of calls put through", async () => {
-    const t = await limited({ inboundCallsPerServerDay: 1 }, "2026-12-01T10:00:00Z");
+    // A day no other test uses: tests on the real clock count their calls on today, and on 1 Dec 2026 they filled this cap.
+    const t = await limited({ inboundCallsPerServerDay: 1 }, "2025-06-17T10:00:00Z");
     const a = await user(t.app);
     const b = await user(t.app);
     const [toA, toB] = [nextDestination(), nextDestination()];
