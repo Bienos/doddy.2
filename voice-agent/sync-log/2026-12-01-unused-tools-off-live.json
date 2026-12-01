@@ -1,0 +1,115 @@
+{
+  "note": "Live main agent sync of 1 Dec 2026 (owner: remove the unused tool groups, Google Calendar, Outlook, Todoist, Notion, focus and wind-down, and the one-offs; 'Keep Health'). 39 tools detached (not deleted: each tool object still exists on ElevenLabs under the id below) and their prompt mentions removed. Roll back by publishing rollback_version on the main branch.",
+  "agent": "agent_0501m4et27vyeawrwqfdxxfszfa6",
+  "branch": "agtbrch_4401m4et2985e019f5v32y5m6rmv",
+  "work_branch": "agtbrch_2701m8qfvybye4stxytk09mnmapg (trim-unused-tools-2026-12-01, archived by the merge)",
+  "rollback_version": "agtvrsn_4101m8mwjyykfq29ykk77r2yatds",
+  "published_version": "agtvrsn_7401m8qggcb3ezpbbtxc8h32p8xw",
+  "prompt_characters": {
+    "before": 43911,
+    "after": 43553
+  },
+  "tools_attached": {
+    "before": 141,
+    "after": 102,
+    "built_in_unchanged": [
+      "end_call",
+      "language_detection",
+      "skip_turn"
+    ]
+  },
+  "tools_detached": {
+    "accept_outlook_invite": "tool_5601m57dqk0yeq58hn348611prwh",
+    "add_todoist_task": "tool_0601m4hqrttmeph8vwj3kha18fgb",
+    "answer_google_invite": "tool_5301m57dqyjkfqtt2wsa27h0z0c4",
+    "append_notion_page": "tool_1101m57dqt1efxhtxs22ydn87kmz",
+    "change_google_event": "tool_1301m57dqwssfre9dbx3cthnnnvh",
+    "change_outlook_event": "tool_0401m57dqj49fac9zr89xbb8hd8c",
+    "check_focus": "tool_4301m73dv5f1eaevnwkj1q8ra8tg",
+    "check_outlook_email": "tool_1401m4nyap0tfdvbspd4a6717pnh",
+    "complete_todoist_task": "tool_7101m4nf40ase7bsx8qa68ty4eh4",
+    "control_home": "tool_9101m626b83yfsyr5d68zckqjnqd",
+    "create_google_event": "tool_3901m57dqw4ne95sc731gxqfmtj4",
+    "create_notion_page": "tool_3301m57dqshyfs69y2eagj4dba7a",
+    "create_outlook_event": "tool_0501m57dqhphfraajhtdzfnd6etr",
+    "decline_outlook_invite": "tool_8201m57dqkevfj0tshnvdspg4apv",
+    "delete_google_event": "tool_2101m57dqy2cfgdaqj6a38a6w4kq",
+    "delete_outlook_event": "tool_1001m57dqjkffd3865w082fzby63",
+    "draft_outlook_email": "tool_9501m4nyarbhfx8sjxt8jdg88nja",
+    "find_deals": "tool_9201m5rpyjhfe2kv0yd5xbbfk6k3",
+    "find_photos": "tool_0401m5ewmm8xems98kv871105z43",
+    "forward_outlook_email": "tool_2501m57dqmyyf6y8n2tkdm60wmb8",
+    "list_todoist_tasks": "tool_9601m4hqrt0fexpa9hz0yhrzt2f1",
+    "lost_wallet": "tool_4201m6f4xwztfs08n8r4ht6nf0ka",
+    "mark_outlook_email": "tool_9801m57dqnvbemhvc4r9fz6ztahd",
+    "move_outlook_email": "tool_5901m57dqncxfqtteyqvehaysrbn",
+    "move_todoist_task": "tool_0401m4nf41j9ex08e5ksevh06rht",
+    "parking_spot": "tool_8001m4nf3xc5e2asz2rxpya9f102",
+    "read_google_calendar": "tool_5101m57dqvmvefesnd9m9b0devm3",
+    "read_notion_page": "tool_5301m4nszh67fbqbhsg52p4r7ynp",
+    "read_outlook_calendar": "tool_1301m4nyas4zf8bbxnwb6q0jvpyb",
+    "read_outlook_email": "tool_1901m4nyaq66ew6bkbvqby0049mv",
+    "rename_todoist_task": "tool_4501m57dqp9gfj2th5yjbs3ssg7k",
+    "reply_outlook_email": "tool_0701m57dqmfxfp8950hf5hve0s2j",
+    "search_notion": "tool_0501m4hqrs7gf6xr08d3fttdy9rg",
+    "send_outlook_email": "tool_6901m57dqm15fkst9d4x2any41g7",
+    "start_focus": "tool_0101m73dt87yfpp8mfemhhfrvc8z",
+    "start_wind_down": "tool_5001m73dv5xjeyp8cb9pvn69p34r",
+    "stop_focus": "tool_3801m73dv4pxe3z9dde443s203zr",
+    "stop_wind_down": "tool_6101m73dv6gkfkcab7xxmr7jkpw7",
+    "trash_notion_page": "tool_8601m57dqtgyfwxr87vwgjze398b"
+  },
+  "kept_on_owner_word": [
+    "read_steps",
+    "read_health_week",
+    "open_training_plan"
+  ],
+  "prompt_changes": [
+    {
+      "after": "upcoming_birthdays, read_steps, read_health_week, list_alarms, check_stopwatch, check_errands, where_am_i,",
+      "note": "the run-at-once list of looks at the user's own things lost the removed tools' names (43,911 to 43,842 characters); its exact earlier wording is in the rollback version"
+    },
+    {
+      "before": "every read through an account (check_email, read_email, the Outlook and Google Calendar reads, find_drive_file, search_notion, read_notion_page, list_todoist_tasks)",
+      "after": "every read through an account (check_email, read_email, find_drive_file)"
+    },
+    {
+      "before": "(start_stopwatch, stop_stopwatch, start_focus, stop_focus, start_wind_down, stop_wind_down, add_to_list,",
+      "after": "(start_stopwatch, stop_stopwatch, add_to_list,"
+    },
+    {
+      "before": "search_memories and the lists hold what they told you, find_deals reads this week's leaflets.",
+      "after": "search_memories and the lists hold what they told you."
+    },
+    {
+      "before": "draft_invoice, lost_wallet, open_map,",
+      "after": "draft_invoice, open_map,"
+    },
+    {
+      "before": "pausing or resuming the stopwatch or the focus timer (\"wstrzymaj stoper\", \"wznów skupienie\")",
+      "after": "pausing or resuming the stopwatch (\"wstrzymaj stoper\", \"wznów stoper\")"
+    },
+    {
+      "before": "ask which if several match. Todoist: list first, use the real id. Two",
+      "after": "ask which if several match. Two"
+    },
+    {
+      "before": "read more than one email or Notion page at a time.",
+      "after": "read more than one email at a time."
+    },
+    {
+      "before": "find_places, find_flights, find_deals, ask_claude,",
+      "after": "find_places, find_flights, ask_claude,"
+    }
+  ],
+  "tests_before_merge": {
+    "run": "suite_0501m8qgej1mewm8ay3xg7b94p0m",
+    "tests": 28,
+    "repeat": 2,
+    "passed": 55,
+    "failed": 1,
+    "failure": "five-morning-or-evening, one of two runs: set 17:00 without saying it and reported success on a failed tool. This case was already flaky on the live version (README, 19 Nov entry)."
+  },
+  "read_back": "version agtvrsn_7401m8qggcb3ezpbbtxc8h32p8xw: 105 tools (102 + 3 built-in), Health tools present, prompt 43,553 characters, model gpt-6-luna, language pl, first message {{opening_line}} unchanged",
+  "not_run": "no conversation or audio trial with the live agent after the merge"
+}

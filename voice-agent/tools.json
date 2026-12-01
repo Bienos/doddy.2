@@ -463,19 +463,18 @@
     {
       "type": "function",
       "name": "clock",
-      "description": "Alarms ('budzik', 'obudź mnie o siódmej'), the stopwatch ('stoper'), focus and wind-down on the user's iPhone; a timer or countdown ('minutnik', 'odlicz dziesięć minut') is set_timer. Runs at once: don't ask first; after the result say in one short line what was done, only from the result. set_alarm: rings at a time of day even in Silent mode or a Focus; time is the first day and time it rings (turn 'tomorrow at seven' into a date; if 7 could be morning or evening, ask first); repeat only if asked; for a countdown use set_timer; alarms need iOS 26, so if the result says so, offer a timer or a reminder. list_alarms: the alarms Doddy set (not the Clock app's). start_stopwatch counts up until stopped; stop_stopwatch and check_stopwatch say the time it shows. start_focus: a focus countdown ('skupienie', 'pomodoro'), minutes only if they said a length (usually 25). start_wind_down: a quiet countdown before sleep, minutes only if they said (usually 10). stop_focus, check_focus and stop_wind_down say the time left. One of each at a time: 'failed' says what is already running. Never say something is running, set or stopped unless the result starts with 'added' or 'changed', and say times only as the result gives them, never ones you worked out. To turn an alarm off use cancel_alarm; to pause or resume the stopwatch or focus use pause_resume.",
+      "description": "Alarms ('budzik', 'obudź mnie o siódmej'), the stopwatch ('stoper') on the user's iPhone; a timer or countdown ('minutnik', 'odlicz dziesięć minut') is set_timer. Runs at once: don't ask first; after the result say in one short line what was done, only from the result. set_alarm: rings at a time of day even in Silent mode or a Focus; time is the first day and time it rings (turn 'tomorrow at seven' into a date; if 7 could be morning or evening, ask first); repeat only if asked; for a countdown use set_timer; alarms need iOS 26, so if the result says so, offer a timer or a reminder. list_alarms: the alarms Doddy set (not the Clock app's). start_stopwatch counts up until stopped; stop_stopwatch and check_stopwatch say the time it shows. One stopwatch at a time: 'failed' says one is already running. Never say something is running, set or stopped unless the result starts with 'added' or 'changed', and say times only as the result gives them, never ones you worked out. To turn an alarm off use cancel_alarm; to pause or resume the stopwatch use pause_resume.",
       "parameters": {
         "type": "object",
         "properties": {
-          "action": {"type": "string", "enum": ["set_alarm", "list_alarms", "start_stopwatch", "stop_stopwatch", "check_stopwatch", "start_focus", "stop_focus", "check_focus", "start_wind_down", "stop_wind_down"], "description": "What to do: set_alarm, list_alarms, start_stopwatch, stop_stopwatch, check_stopwatch, start_focus, stop_focus, check_focus, start_wind_down, stop_wind_down."},
-          "minutes": {"type": "number", "description": "start_focus: Whole minutes from 1 to 180, for example 45. Leave out if the user gave no length (25 is used). start_wind_down: Whole minutes from 1 to 60, for example 15. Leave out if the user gave no length (10 is used)."},
-          "label": {"type": "string", "description": "set_alarm: A short label such as 'gym', only if the user gave one. start_stopwatch: A short label such as 'bieg', only if the user said what the stopwatch is for. Leave out otherwise. start_focus: A short label such as 'raport', only if the user said what the focus is for. Leave out otherwise."},
+          "action": {"type": "string", "enum": ["set_alarm", "list_alarms", "start_stopwatch", "stop_stopwatch", "check_stopwatch"], "description": "What to do: set_alarm, list_alarms, start_stopwatch, stop_stopwatch, check_stopwatch."},
+          "label": {"type": "string", "description": "set_alarm: A short label such as 'gym', only if the user gave one. start_stopwatch: A short label such as 'bieg', only if the user said what the stopwatch is for. Leave out otherwise."},
           "time": {"type": "string", "description": "set_alarm: The first time it rings, in the user's local time as YYYY-MM-DDTHH:MM. Always the full day and a time, no time zone or offset, later than now."},
           "repeat": {"type": "string", "enum": ["every_day", "weekdays", "weekends"], "description": "set_alarm: Only if the user asked for it again and again: every_day, weekdays (Monday to Friday) or weekends. Leave out for a one-time alarm."}
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"set_alarm": "set_alarm", "list_alarms": "list_alarms", "start_stopwatch": "start_stopwatch", "stop_stopwatch": "stop_stopwatch", "check_stopwatch": "check_stopwatch", "start_focus": "start_focus", "stop_focus": "stop_focus", "check_focus": "check_focus", "start_wind_down": "start_wind_down", "stop_wind_down": "stop_wind_down"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"set_alarm": "set_alarm", "list_alarms": "list_alarms", "start_stopwatch": "start_stopwatch", "stop_stopwatch": "stop_stopwatch", "check_stopwatch": "check_stopwatch"}}
     },
     {
       "type": "function",
@@ -546,21 +545,21 @@
         },
         "required": []
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0101m73dt87yfpp8mfemhhfrvc8z", "grouped_into": "clock"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0101m73dt87yfpp8mfemhhfrvc8z", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
       "name": "stop_focus",
       "description": "Propose stopping the user's focus timer before its time is up. Use it only when the user asks to stop or end their focus. It stops at once, with no card; the result starts with 'changed' and says how much time was left, or with 'failed'. Don't ask first: call it, and after the result say in one short line what was done. Never say it is stopped unless the result starts with changed.",
       "parameters": {"type": "object", "properties": {}, "required": []},
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3801m73dv4pxe3z9dde443s203zr", "grouped_into": "clock"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3801m73dv4pxe3z9dde443s203zr", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
       "name": "check_focus",
       "description": "Read the user's focus timer: whether it is running, paused, stopped or over, and how much time is left. Use it when the user asks how long is left of their focus. Say only the time the result gives, never one you worked out yourself. Runs at once: don't ask first.",
       "parameters": {"type": "object", "properties": {}, "required": []},
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_4301m73dv5f1eaevnwkj1q8ra8tg", "grouped_into": "clock"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_4301m73dv5f1eaevnwkj1q8ra8tg", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -573,14 +572,14 @@
         },
         "required": []
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5001m73dv5xjeyp8cb9pvn69p34r", "grouped_into": "clock"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5001m73dv5xjeyp8cb9pvn69p34r", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
       "name": "stop_wind_down",
       "description": "Propose stopping the user's wind-down before its time is up; no notification comes then. Use it only when the user asks to stop or end the wind-down. It stops at once, with no card; the result starts with 'changed' and says how much time was left, or with 'failed'. Don't ask first: call it, and after the result say in one short line what was done. Never say it is stopped unless the result starts with changed.",
       "parameters": {"type": "object", "properties": {}, "required": []},
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_6101m73dv6gkfkcab7xxmr7jkpw7", "grouped_into": "clock"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 90, "elevenlabs_tool_id": "tool_6101m73dv6gkfkcab7xxmr7jkpw7", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -694,7 +693,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 60, "elevenlabs_tool_id": "tool_8001m4nf3xc5e2asz2rxpya9f102"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 60, "elevenlabs_tool_id": "tool_8001m4nf3xc5e2asz2rxpya9f102", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -892,7 +891,7 @@
           "to": {"type": "string", "description": "Last day of the span, included, YYYY-MM-DD (or 'today'). At most 31 days after from."}
         }
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_0401m5ewmm8xems98kv871105z43"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_0401m5ewmm8xems98kv871105z43", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -925,7 +924,7 @@
         },
         "required": ["action", "name"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9101m626b83yfsyr5d68zckqjnqd"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9101m626b83yfsyr5d68zckqjnqd", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1123,7 +1122,7 @@
         },
         "required": ["lost"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "timeout_secs": 60, "elevenlabs_tool_id": "tool_4201m6f4xwztfs08n8r4ht6nf0ka"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "force", "timeout_secs": 60, "elevenlabs_tool_id": "tool_4201m6f4xwztfs08n8r4ht6nf0ka", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1325,7 +1324,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"search": "search_notion", "read": "read_notion_page"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"search": "search_notion", "read": "read_notion_page"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1338,7 +1337,7 @@
         },
         "required": ["query"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_0501m4hqrs7gf6xr08d3fttdy9rg", "grouped_into": "notion"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_0501m4hqrs7gf6xr08d3fttdy9rg", "grouped_into": "notion", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1351,7 +1350,7 @@
         },
         "required": ["query"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_5301m4nszh67fbqbhsg52p4r7ynp", "grouped_into": "notion"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_5301m4nszh67fbqbhsg52p4r7ynp", "grouped_into": "notion", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1367,7 +1366,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"create": "create_notion_page", "append": "append_notion_page", "trash": "trash_notion_page"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"create": "create_notion_page", "append": "append_notion_page", "trash": "trash_notion_page"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1382,7 +1381,7 @@
         },
         "required": ["query", "title"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3301m57dqshyfs69y2eagj4dba7a", "grouped_into": "notion_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3301m57dqshyfs69y2eagj4dba7a", "grouped_into": "notion_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1396,7 +1395,7 @@
         },
         "required": ["query", "text"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1101m57dqt1efxhtxs22ydn87kmz", "grouped_into": "notion_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1101m57dqt1efxhtxs22ydn87kmz", "grouped_into": "notion_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1409,7 +1408,7 @@
         },
         "required": ["query"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_8601m57dqtgyfwxr87vwgjze398b", "grouped_into": "notion_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_8601m57dqtgyfwxr87vwgjze398b", "grouped_into": "notion_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1426,7 +1425,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"check": "check_outlook_email", "read": "read_outlook_email", "calendar": "read_outlook_calendar"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"check": "check_outlook_email", "read": "read_outlook_email", "calendar": "read_outlook_calendar"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1440,7 +1439,7 @@
         },
         "required": []
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1401m4nyap0tfdvbspd4a6717pnh", "grouped_into": "outlook"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1401m4nyap0tfdvbspd4a6717pnh", "grouped_into": "outlook", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1453,7 +1452,7 @@
         },
         "required": ["query"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1901m4nyaq66ew6bkbvqby0049mv", "grouped_into": "outlook"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1901m4nyaq66ew6bkbvqby0049mv", "grouped_into": "outlook", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1481,7 +1480,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"draft": "draft_outlook_email", "send": "send_outlook_email", "reply": "reply_outlook_email", "forward": "forward_outlook_email", "move": "move_outlook_email", "mark": "mark_outlook_email", "add_event": "create_outlook_event", "change_event": "change_outlook_event", "delete_event": "delete_outlook_event", "accept_invite": "accept_outlook_invite", "decline_invite": "decline_outlook_invite"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"draft": "draft_outlook_email", "send": "send_outlook_email", "reply": "reply_outlook_email", "forward": "forward_outlook_email", "move": "move_outlook_email", "mark": "mark_outlook_email", "add_event": "create_outlook_event", "change_event": "change_outlook_event", "delete_event": "delete_outlook_event", "accept_invite": "accept_outlook_invite", "decline_invite": "decline_outlook_invite"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1496,7 +1495,7 @@
         },
         "required": ["to", "subject", "body"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9501m4nyarbhfx8sjxt8jdg88nja", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9501m4nyarbhfx8sjxt8jdg88nja", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1510,7 +1509,7 @@
         },
         "required": ["from", "to"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1301m4nyas4zf8bbxnwb6q0jvpyb", "grouped_into": "outlook"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_1301m4nyas4zf8bbxnwb6q0jvpyb", "grouped_into": "outlook", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1524,7 +1523,7 @@
         },
         "required": ["from", "to"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_5101m57dqvmvefesnd9m9b0devm3"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_5101m57dqvmvefesnd9m9b0devm3", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1545,7 +1544,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"add_event": "create_google_event", "change_event": "change_google_event", "delete_event": "delete_google_event", "answer_invite": "answer_google_invite"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"add_event": "create_google_event", "change_event": "change_google_event", "delete_event": "delete_google_event", "answer_invite": "answer_google_invite"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1561,7 +1560,7 @@
         },
         "required": ["title", "start", "end"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3901m57dqw4ne95sc731gxqfmtj4", "grouped_into": "google_calendar_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_3901m57dqw4ne95sc731gxqfmtj4", "grouped_into": "google_calendar_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1578,7 +1577,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1301m57dqwssfre9dbx3cthnnnvh", "grouped_into": "google_calendar_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1301m57dqwssfre9dbx3cthnnnvh", "grouped_into": "google_calendar_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1592,7 +1591,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_2101m57dqy2cfgdaqj6a38a6w4kq", "grouped_into": "google_calendar_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_2101m57dqy2cfgdaqj6a38a6w4kq", "grouped_into": "google_calendar_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1607,7 +1606,7 @@
         },
         "required": ["title", "start", "answer"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5301m57dqyjkfqtt2wsa27h0z0c4", "grouped_into": "google_calendar_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5301m57dqyjkfqtt2wsa27h0z0c4", "grouped_into": "google_calendar_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1623,7 +1622,7 @@
         },
         "required": ["title", "start", "end"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0501m57dqhphfraajhtdzfnd6etr", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0501m57dqhphfraajhtdzfnd6etr", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1640,7 +1639,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m57dqj49fac9zr89xbb8hd8c", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m57dqj49fac9zr89xbb8hd8c", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1654,7 +1653,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1001m57dqjkffd3865w082fzby63", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_1001m57dqjkffd3865w082fzby63", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1669,7 +1668,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5601m57dqk0yeq58hn348611prwh", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5601m57dqk0yeq58hn348611prwh", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1683,7 +1682,7 @@
         },
         "required": ["title", "start"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_8201m57dqkevfj0tshnvdspg4apv", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_8201m57dqkevfj0tshnvdspg4apv", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1698,7 +1697,7 @@
         },
         "required": ["to", "subject", "body"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_6901m57dqm15fkst9d4x2any41g7", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_6901m57dqm15fkst9d4x2any41g7", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1712,7 +1711,7 @@
         },
         "required": ["query", "body"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0701m57dqmfxfp8950hf5hve0s2j", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0701m57dqmfxfp8950hf5hve0s2j", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1727,7 +1726,7 @@
         },
         "required": ["query", "to"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_2501m57dqmyyf6y8n2tkdm60wmb8", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_2501m57dqmyyf6y8n2tkdm60wmb8", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1741,7 +1740,7 @@
         },
         "required": ["query", "to_folder"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5901m57dqncxfqtteyqvehaysrbn", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_5901m57dqncxfqtteyqvehaysrbn", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1755,7 +1754,7 @@
         },
         "required": ["query", "mark"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9801m57dqnvbemhvc4r9fz6ztahd", "grouped_into": "outlook_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9801m57dqnvbemhvc4r9fz6ztahd", "grouped_into": "outlook_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1769,7 +1768,7 @@
         },
         "required": []
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_9601m4hqrt0fexpa9hz0yhrzt2f1"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "tool_9601m4hqrt0fexpa9hz0yhrzt2f1", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1786,7 +1785,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"add": "add_todoist_task", "complete": "complete_todoist_task", "move": "move_todoist_task", "rename": "rename_todoist_task"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "not_synced", "actions": {"add": "add_todoist_task", "complete": "complete_todoist_task", "move": "move_todoist_task", "rename": "rename_todoist_task"}, "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1801,7 +1800,7 @@
         },
         "required": ["content"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0601m4hqrttmeph8vwj3kha18fgb", "grouped_into": "todoist_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0601m4hqrttmeph8vwj3kha18fgb", "grouped_into": "todoist_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1814,7 +1813,7 @@
         },
         "required": ["task_id"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_7101m4nf40ase7bsx8qa68ty4eh4", "grouped_into": "todoist_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_7101m4nf40ase7bsx8qa68ty4eh4", "grouped_into": "todoist_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1829,7 +1828,7 @@
         },
         "required": ["task_id", "due"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m4nf41j9ex08e5ksevh06rht", "grouped_into": "todoist_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_0401m4nf41j9ex08e5ksevh06rht", "grouped_into": "todoist_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -1843,7 +1842,7 @@
         },
         "required": ["task_id", "content"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_4501m57dqp9gfj2th5yjbs3ssg7k", "grouped_into": "todoist_change"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": true, "ask": "yes_or_tap", "speak_before": "force", "timeout_secs": 90, "elevenlabs_tool_id": "tool_4501m57dqp9gfj2th5yjbs3ssg7k", "grouped_into": "todoist_change", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",
@@ -2464,7 +2463,7 @@
         },
         "required": ["items"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9201m5rpyjhfe2kv0yd5xbbfk6k3"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 90, "elevenlabs_tool_id": "tool_9201m5rpyjhfe2kv0yd5xbbfk6k3", "off_live": "2026-12-01: taken off the live agent on the owner's word (unused for 90 days); the app still answers it"}
     },
     {
       "type": "function",

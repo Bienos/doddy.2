@@ -124,11 +124,8 @@ public enum GroupedVoiceTool {
             "start_stopwatch": Target("start_stopwatch", ["label"]),
             "stop_stopwatch": Target("stop_stopwatch", []),
             "check_stopwatch": Target("check_stopwatch", []),
-            "start_focus": Target("start_focus", ["minutes", "label"]),
-            "stop_focus": Target("stop_focus", []),
-            "check_focus": Target("check_focus", []),
-            "start_wind_down": Target("start_wind_down", ["minutes"]),
-            "stop_wind_down": Target("stop_wind_down", []),
+            // Focus and wind-down left the live agent on 1 Dec 2026 (owner; unused for 90 days). Their own tools are
+            // still answered, so an older agent version keeps working; only the group no longer offers them.
         ],
         VoiceToolName.note: [
             "change": Target("change_note", ["note", "text"]),

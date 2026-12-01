@@ -182,6 +182,8 @@ def check(tools, session, instructions):
             errors.append(f"{where}: only a tool that runs at once may finish while the user speaks (a card waits for them)")
         if not isinstance(x.get("timeout_secs"), int) or x["timeout_secs"] <= 0:
             errors.append(f"{where}: x_doddy.timeout_secs must be a positive integer")
+        if "off_live" in x and not (isinstance(x["off_live"], str) and x["off_live"].strip()):
+            errors.append(f"{where}: x_doddy.off_live must say when and why it was taken off the live agent")
         if x.get("runs_on") == "web":
             http = x.get("http") or {}
             if "base" in http:
@@ -280,8 +282,9 @@ def check_groups(tools):
 
 
 def live_tools(tools):
-    """The tools the live agent should have: every tool except those a group stands for."""
-    return [t for t in tools["tools"] if "grouped_into" not in t["x_doddy"]]
+    """The tools the live agent should have: every tool except those a group stands for and those taken off the live
+    agent on the owner's word (x_doddy.off_live, e.g. 1 Dec 2026: unused for 90 days). The app still answers both."""
+    return [t for t in tools["tools"] if "grouped_into" not in t["x_doddy"] and "off_live" not in t["x_doddy"]]
 
 
 TRANSLATOR_AGENT_SOURCES = {
@@ -570,10 +573,13 @@ def compare(tools, instructions, export, where="voice-agent/"):
     live = {t["tool_config"]["name"]: t for t in export.get("tools", [])}
     spec = {t["name"]: t for t in live_tools(tools)}
     grouped = {t["name"]: t["x_doddy"]["grouped_into"] for t in tools["tools"] if "grouped_into" in t["x_doddy"]}
+    off_live = {t["name"] for t in tools["tools"] if "off_live" in t["x_doddy"]}
     for name in sorted(set(spec) - set(live)):
         diffs.append(f"tool {name}: in spec, not on the live agent")
     for name in sorted(set(live) - set(spec)):
-        if name in grouped:
+        if name in off_live:
+            diffs.append(f"tool {name}: still on the live agent, but taken off it (x_doddy.off_live), so detach it")
+        elif name in grouped:
             diffs.append(f"tool {name}: still on the live agent; {grouped[name]} stands for it now, so detach it on the next sync")
         else:
             diffs.append(f"tool {name}: on the live agent, not in spec")
@@ -670,7 +676,7 @@ def main(argv):
         web = [t["name"] for t in tools["tools"] if t["x_doddy"]["runs_on"] == "web"]
         groups = "; ".join(f"{label}: {', '.join(names)}" for label, names in (("phone", phone), ("web", web)) if names)
         agent_tools = len(live_tools(tools))
-        print(f"PASS voice agent spec ({where}): {len(tools['tools'])} tools ({groups}); {agent_tools} on the agent, the rest run through a group")
+        print(f"PASS voice agent spec ({where}): {len(tools['tools'])} tools ({groups}); {agent_tools} on the agent, the rest run through a group or were taken off it")
     elif cmd == "elevenlabs":
         print(json.dumps([elevenlabs_tool(t) for t in live_tools(tools)], ensure_ascii=False, indent=2))
     else:

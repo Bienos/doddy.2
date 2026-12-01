@@ -31,7 +31,7 @@ iPhone app, and whether a voice tool covers it. Built on 27 Nov 2026 from `Doddy
 | Today | reminders: add, finish, change, delete | voice | `create_reminder`, `change_reminder`, `delete_reminder` |
 | Alarms, timers | set, list, turn off an alarm | voice | `set_alarm`, `set_timer`, `list_alarms`, `cancel_alarm` |
 | Alarms, timers | stop or pause a timer | next | needs AlarmKit's timers listed (draft #497) |
-| Focus, stopwatch | start, stop, check | voice | `start_focus`, `stop_focus`, `check_focus`, `start_stopwatch`, `stop_stopwatch`, `check_stopwatch` |
+| Stopwatch (focus off the live agent since 1 Dec 2026) | start, stop, check | voice | `start_stopwatch`, `stop_stopwatch`, `check_stopwatch` (through `clock`); `start_focus`, `stop_focus`, `check_focus` are answered by the app but not on the live agent |
 | Focus, stopwatch | pause and resume | new | `pause_resume`, at once (the opposite undoes it) |
 | Tasks | hand over, read results | voice | `hand_over_errand`, `check_errands` |
 | Tasks | stop a task | new | `cancel_task`, at once ("stop the research") |
