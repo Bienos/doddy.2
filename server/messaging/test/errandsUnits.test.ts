@@ -403,7 +403,7 @@ test("Anthropic adapter: streamed research and the card request have the agreed 
     assert.match(research.path ?? "", /^\/v1\/messages/);
     assert.match(String(research.headers["anthropic-beta"]), /server-side-fallback-2026-07-01/);
     const b = research.body;
-    assert.equal(b.model, "claude-opus-5-5");
+    assert.equal(b.model, "claude-sonnet-5-5");
     assert.equal(b.max_tokens, 64000);
     assert.equal(b.stream, true);
     assert.deepEqual(b.thinking, { type: "adaptive" });

@@ -113,7 +113,7 @@ test("live adapter: one Messages call with web search and web fetch, capped, at 
   assert.deepEqual(body.output_config, { effort: "low" });
   assert.equal(body.thinking, undefined, "no thinking field: disabled thinking is a 400 on Sonnet 5.5");
   assert.deepEqual(body.tools, [
-    { type: "web_search_20260209", name: "web_search", max_uses: 3 },
+    { type: "web_search_20260209", name: "web_search", max_uses: 5 },
     { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3, max_content_tokens: 6_000 },
   ]);
   assert.deepEqual(body.tools, JSON.parse(JSON.stringify(RESEARCH_TOOLS)));

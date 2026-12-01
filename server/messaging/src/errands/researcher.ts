@@ -422,7 +422,7 @@ export class AnthropicErrandApi implements ErrandModelApi {
   private readonly browse: boolean;
 
   constructor(apiKey: string, options: { model?: string; effort?: ErrandEffort; baseURL?: string; budget?: ResearchBudget; browse?: boolean } = {}) {
-    this.model = options.model ?? "claude-opus-5-5";
+    this.model = options.model ?? "claude-sonnet-5-5";
     this.browse = options.browse ?? false;
     this.effort = options.effort ?? "high";
     this.budget = options.budget ?? DEFAULT_RESEARCH_BUDGET;
