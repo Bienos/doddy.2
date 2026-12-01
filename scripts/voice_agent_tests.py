@@ -30,8 +30,20 @@ def check(cases, tools):
         if cid in seen:
             errors.append(f"case {cid}: id used twice")
         seen.add(cid)
-        if not case.get("say"):
-            errors.append(f"case {cid}: no 'say'")
+        if not case.get("say") and not case.get("turns"):
+            errors.append(f"case {cid}: no 'say' or 'turns'")
+        for turn in case.get("turns", []):
+            if turn.get("tool") and turn["tool"] not in names:
+                errors.append(f"case {cid}: turn tool {turn['tool']!r} is not in tools.json")
+            elif turn.get("tool") and "result" not in turn:
+                errors.append(f"case {cid}: turn calling {turn['tool']!r} has no result")
+            elif not turn.get("tool") and not (turn.get("role") in ("user", "agent") and turn.get("message")):
+                errors.append(f"case {cid}: a turn needs a role and a message, or a tool and its result")
+        if "reply" in case and not (case.get("success_example") and case.get("failure_example")) and cid != "quick-fact":
+            errors.append(f"case {cid}: a reply case needs a success_example and a failure_example")
+        for path, ev in case.get("params", {}).items():
+            if len(ev) != 1 or next(iter(ev)) not in ("regex", "llm", "exact"):
+                errors.append(f"case {cid}: param {path!r} needs exactly one of regex, llm or exact")
         kinds = [k for k in ("tool", "not_tool", "reply") if k in case]
         if len(kinds) != 1:
             errors.append(f"case {cid}: give exactly one of tool, not_tool or reply")
@@ -73,19 +85,41 @@ def render(cases, tools, variant, extra_ids):
 
     bodies = []
     for case in cases["cases"]:
-        history = [{"role": "agent", "message": cases["opening"], "time_in_call_secs": 0},
-                   {"role": "user", "message": case["say"], "time_in_call_secs": 3}]
-        body = {"name": f"Doddy main [{variant}] · {case['id']}: {case['say']}", "chat_history": history}
+        history = [{"role": "agent", "message": cases["opening"], "time_in_call_secs": 0}]
+        for n, turn in enumerate(case.get("turns", []) + ([{"role": "user", "message": case["say"]}] if case.get("say") else [])):
+            at = 3 + 3 * n
+            if not turn.get("tool"):
+                history.append({"role": turn["role"], "message": turn["message"], "time_in_call_secs": at})
+                continue
+            name, action = target(turn["tool"], tools, variant)
+            args = dict(turn.get("params", {}), **({"action": action} if action else {}))
+            kind = "client" if by[name]["x_doddy"]["runs_on"] == "phone" else "webhook"
+            rid = f"call_{case['id']}_{n}"
+            history.append({"role": "agent", "message": turn.get("message", ""), "time_in_call_secs": at, "tool_calls": [{
+                "type": kind, "request_id": rid, "tool_name": name, "tool_id": tool_id(name),
+                "params_as_json": json.dumps(args, ensure_ascii=False), "tool_has_been_called": True,
+                **({"tool_details": {"type": "client", "parameters": json.dumps(args, ensure_ascii=False)}} if kind == "client" else {})}]})
+            history.append({"role": "agent", "message": "", "time_in_call_secs": at, "tool_results": [{
+                "type": kind, "request_id": rid, "tool_name": name, "tool_id": tool_id(name),
+                "result_value": turn["result"], "is_error": False, "tool_has_been_called": True}]})
+        label = case.get("say") or next(t["message"] for t in reversed(case["turns"]) if t.get("role") == "user")
+        body = {"name": f"Doddy main [{variant}] · {case['id']}: {label}", "chat_history": history}
         if case.get("variables"):
             body["dynamic_variables"] = case["variables"]
         if "reply" in case:
             body.update({"type": "llm", "success_condition": case["reply"],
-                         "success_examples": [{"type": "success", "response": "Lizbona."}],
-                         "failure_examples": [{"type": "failure", "response": "Sprawdzę to dla ciebie. Chcesz, żebym poszukał?"}]})
+                         "success_examples": [{"type": "success", "response": case.get("success_example", "Lizbona.")}],
+                         "failure_examples": [{"type": "failure", "response": case.get(
+                             "failure_example", "Sprawdzę to dla ciebie. Chcesz, żebym poszukał?")}]})
         else:
             name, action = target(case.get("tool") or case["not_tool"], tools, variant)
             kind = "client" if by[name]["x_doddy"]["runs_on"] == "phone" else "webhook"
-            params = [{"path": "action", "eval": {"type": "exact", "expected_value": action}}] if action else []
+            # A tool that must not run is checked without its action: in the groups, no action of that group may run.
+            params = [{"path": "action", "eval": {"type": "exact", "expected_value": action}}] if action and "tool" in case else []
+            for path, ev in case.get("params", {}).items():
+                kind_, value = next(iter(ev.items()))
+                key = {"regex": "pattern", "llm": "description", "exact": "expected_value"}[kind_]
+                params.append({"path": path, "eval": {"type": kind_, key: value}})
             body.update({"type": "tool", "check_any_tool_matches": True, "tool_call_parameters": {
                 "referenced_tool": {"id": tool_id(name), "type": kind},
                 "parameters": params,

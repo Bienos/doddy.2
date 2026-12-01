@@ -198,7 +198,6 @@ final class GroupedVoiceToolTests: XCTestCase {
             ("flights", ["action": "booking", "offer_id": "off_1"], "check_flight_booking", ["offer_id": "off_1"]),
             ("places", ["action": "find", "query": "apteka", "near": "Mokotów, Warszawa"], "find_places", ["query": "apteka", "near": "Mokotów, Warszawa"]),
             ("places", ["action": "evening", "what": "kino", "area": "Kraków", "day": "tomorrow"], "plan_evening", ["what": "kino", "area": "Kraków", "day": "tomorrow"]),
-            ("numbers", ["action": "math", "expression": "80 * 15%"], "calculate", ["expression": "80 * 15%"]),
             ("numbers", ["action": "units", "value": 5, "from": "mi", "to": "km"], "convert_units", ["value": 5, "from": "mi", "to": "km"]),
             ("numbers", ["action": "currency", "amount": 50, "from": "EUR", "to": "PLN"], "convert_currency", ["amount": 50, "from": "EUR", "to": "PLN"]),
             ("call_me", ["action": "now"], "call_me_now", [:]),
@@ -227,6 +226,10 @@ final class GroupedVoiceToolTests: XCTestCase {
         XCTAssertTrue(Feature.flights.tools.contains(VoiceToolName.flights))
         XCTAssertTrue(Feature.webSearch.tools.contains(VoiceToolName.places))
         XCTAssertTrue(ReleaseScope.coreTools.contains(VoiceToolName.numbers))
+        // A sum is calculate on its own, never an action of numbers.
+        XCTAssertFalse(GroupedVoiceTool.members(of: VoiceToolName.numbers).contains(VoiceToolName.calculate))
+        guard case .invalid = GroupedVoiceTool.expand(name: VoiceToolName.numbers, parametersJSON: json(["action": "math", "expression": "2+2"]))
+        else { return XCTFail("math is not an action of numbers") }
         XCTAssertTrue(Feature.phoneCalls.tools.contains(VoiceToolName.callMe))
         XCTAssertTrue(Feature.following.tools.contains(VoiceToolName.following))
         // book_flight keeps its strong yes as a tool of its own; web_search, the most used look-up, stays on its own too.

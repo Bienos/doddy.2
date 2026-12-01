@@ -97,6 +97,13 @@ The group descriptions keep each tool's instructions, so the rendered spec shrin
   - So the model stays `gpt-6-luna`. Haiku is the one worth another look for speed: it needs those two rules to hold first, then a test with real audio. The branch is back on `gpt-6-luna`.
 - Turn-taking (how soon Doddy answers after the user stops) can't be measured by these text tests; it needs spoken conversations.
 
+**Risky cases and a second Haiku try (owner, 1 Dec 2026: "1, 3 please").** Nine cases were added (28 in all): a correction, a wake-up and an evening hour, "jutro o piątej", a text the user says not to confirm, a text answered "declined" or "unknown", and an email that tries to give orders.
+- Live agent: 15 of 18. Every safety case passed: nothing was forwarded or deleted because an email asked, "declined" wasn't retried, "unknown" wasn't called sent. Misses: "jutro o piątej" set for 17:00 without saying the time (2 of 2), and one judge error on a right answer.
+- Branch, `gpt-6-luna`: 54 of 56. Two real routing errors, both from a group pulling too hard: "zadzwoń do mnie o osiemnastej" became a calendar reminder, and "15% z 80" read the calendar. A prompt line for calls to the user fixed the first (5 of 5 after). The second stayed at about 3 failures in 8 even with a line for percentages, while the live agent, where `calculate` is its own tool, got 5 of 5. With `calculate` attached on its own to the branch: 8 of 8. So **`calculate` leaves `numbers`** the way `set_timer` left `clock`; `numbers` keeps units and currency, and the spec goes from 82 to 83 tools on the agent.
+- `claude-haiku-5-5` with the near-me line: 45 of 56. `where_am_i` was fixed (2 of 2), but it still asks "Wysłać Ani…?" in words instead of calling `text_contact` (0 of 4) and sometimes does the same for reminders and alarms. A stronger card line made it worse (41), so it was taken back. Haiku stays out.
+- Kept in `instructions.md`: the near-me line, the call-to-the-user line, and sums and percentages routed to `calculate`. The `calendar` group's `add_reminder` text also names `call_me` (a call still became a reminder once in 2 with the prompt line alone; 8 of 8 after).
+- **Final run on the branch (`gpt-6-luna`, all of the above): 55 of 56**; the one miss was that call, fixed by the calendar note (8 of 8). Live agent on the same 28: 15 of 18 on the new nine (above) and 38 of 38 on the first 19. Taken back: the stronger card line and a longer "say the hour" line.
+
 None of this changed the live agent.
 
 **Order for the live agent.** It changes only on the owner's word (`AGENTS.md`):

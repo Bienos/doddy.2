@@ -151,8 +151,9 @@ public enum GroupedVoiceTool {
             "find": Target("find_places", ["query", "near"]),
             "evening": Target(CloudToolName.planEvening, ["what", "area", "day", "time", "party_size", "budget"]),
         ],
+        // calculate stays a tool of its own: inside numbers, "15% z 80" read the calendar 3 times in 8 on the test
+        // branch, and 0 in 8 on its own (decision 2026-11-30-fewer-voice-tools).
         VoiceToolName.numbers: [
-            "math": Target(VoiceToolName.calculate, ["expression"]),
             "units": Target(VoiceToolName.convertUnits, ["value", "from", "to"]),
             "currency": Target(VoiceToolName.convertCurrency, ["amount", "from", "to"]),
         ],
