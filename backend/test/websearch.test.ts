@@ -4,7 +4,7 @@ import { ConfigError, loadConfig } from "../src/config.js";
 import { ProviderError } from "../src/errors.js";
 import {
   decodeEntities, EndpointRefused, EXA_TEXT_CHARS, MockWebSearchProvider, MONID_SEARCH, MonidWebSearchProvider, normalizeWebSearch, publishedDay,
-  WEB_SEARCH_TIMEOUT_MS, WEB_TEXT_BUDGET, webSearchRequest,
+  EXA_SEARCH_TIMEOUT_MS, WEB_SEARCH_CACHE_MS, WEB_SEARCH_HEDGE_MS, WEB_SEARCH_TIMEOUT_MS, WEB_TEXT_BUDGET, webSearchRequest,
 } from "../src/tools/websearch.js";
 import { USER_A, USER_B } from "./helpers.js";
 import { on, type Rig, run, start } from "./toolsRig.js";
@@ -510,6 +510,118 @@ test("fallback: only from Exa; with Search1API chosen a refusal is the answer", 
   const result = await outcome(s1Settings, [{ status: 200, body: { runId: "s", status: "FAILED" } }, { status: 200, body: completed() }]);
   assert.deepEqual([result.code, result.calls.length], ["provider_unavailable", 1]);
   assert.ok(new EndpointRefused("provider_unavailable") instanceof ProviderError, "a refusal is a ProviderError like any other");
+});
+
+// ------------------------------------------------------------------ the second chance and the cache
+
+/** Answers by endpoint, so Exa and Search1API can run at the same time. */
+function routedFetch(routes: Record<"exa" | "search1api", Reply>) {
+  const calls: string[] = [];
+  const aborted: string[] = [];
+  const impl = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const provider = JSON.parse(String(init?.body)).provider as "exa" | "search1api";
+    calls.push(provider);
+    const next = routes[provider];
+    const abortError = () => Object.assign(new Error("aborted"), { name: "AbortError" });
+    const onAbort = (reject: (e: unknown) => void, timer?: ReturnType<typeof setTimeout>) =>
+      init?.signal?.addEventListener("abort", () => (clearTimeout(timer), aborted.push(provider), reject(abortError())), { once: true });
+    if ("hang" in next) {
+      const alive = setTimeout(() => {}, 10_000);
+      return new Promise<Response>((_, reject) => onAbort(reject, alive));
+    }
+    if ("delayMs" in next) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, next.delayMs);
+        onAbort(reject, timer);
+      });
+    }
+    return new Response(JSON.stringify(next.body), { status: next.status });
+  }) as typeof fetch;
+  return { impl, calls, aborted };
+}
+
+const found = (runId: string, title: string) => completed({ runId, output: { results: [{ title, url: "https://a.example", link: "https://a.example" }] } });
+
+test("second chance: a slow Exa search also goes to Search1API, the first answer wins and the other is cancelled", async () => {
+  const lines: Record<string, unknown>[] = [];
+  const fake = routedFetch({ exa: { delayMs: 400, status: 200, body: found("e", "Exa") }, search1api: { delayMs: 10, status: 200, body: found("s", "S1") } });
+  const run = await new MonidWebSearchProvider(exaSettings, fake.impl, 1, { hedgeMs: 20, log: (l) => lines.push(l) }).search({ query: "secret words", signal: signal() });
+  assert.equal(run.source, "search1api");
+  assert.deepEqual(fake.calls, ["exa", "search1api"]);
+  assert.deepEqual(fake.aborted, ["exa"]);
+  assert.deepEqual(lines.map((l) => l.event), ["web_search_hedge"]);
+  assert.doesNotMatch(JSON.stringify(lines), /secret words/);
+});
+
+test("second chance: Exa answering first still wins, and the Search1API request is cancelled", async () => {
+  const fake = routedFetch({ exa: { delayMs: 60, status: 200, body: found("e", "Exa") }, search1api: { delayMs: 500, status: 200, body: found("s", "S1") } });
+  const run = await new MonidWebSearchProvider(exaSettings, fake.impl, 1, { hedgeMs: 20 }).search({ query: "q", signal: signal() });
+  assert.equal(run.source, "exa");
+  assert.deepEqual(fake.aborted, ["search1api"]);
+});
+
+test("second chance: a fast Exa answer never starts a second search", async () => {
+  const fake = routedFetch({ exa: { status: 200, body: found("e", "Exa") }, search1api: { status: 200, body: found("s", "S1") } });
+  const run = await new MonidWebSearchProvider(exaSettings, fake.impl, 1, { hedgeMs: 200 }).search({ query: "q", signal: signal() });
+  assert.equal(run.source, "exa");
+  assert.deepEqual(fake.calls, ["exa"]);
+});
+
+test("second chance: when Exa times out while Search1API runs, Search1API's answer is used", async () => {
+  const fake = routedFetch({ exa: { hang: true }, search1api: { delayMs: 80, status: 200, body: found("s", "S1") } });
+  const run = await new MonidWebSearchProvider(exaSettings, fake.impl, 1, { hedgeMs: 20, exaTimeoutMs: 40 }).search({ query: "q", signal: signal() });
+  assert.equal(run.source, "search1api");
+});
+
+test("second chance: a wallet block from Exa ends the search and cancels Search1API; a control is not worked around", async () => {
+  const fake = routedFetch({ exa: { delayMs: 60, status: 200, body: { runId: "e", status: "BLOCKED" } }, search1api: { delayMs: 400, status: 200, body: found("s", "S1") } });
+  await assert.rejects(
+    new MonidWebSearchProvider(exaSettings, fake.impl, 1, { hedgeMs: 20 }).search({ query: "q", signal: signal() }),
+    (e: unknown) => e instanceof ProviderError && e.code === "provider_unavailable",
+  );
+  assert.deepEqual(fake.aborted, ["search1api"]);
+});
+
+test("second chance: when both fail, the search fails honestly (Exa's error, or Search1API's after a refusal)", async () => {
+  const both = routedFetch({ exa: { hang: true }, search1api: { delayMs: 10, status: 200, body: { runId: "s", status: "BLOCKED" } } });
+  await assert.rejects(
+    new MonidWebSearchProvider(exaSettings, both.impl, 1, { hedgeMs: 20, exaTimeoutMs: 80 }).search({ query: "q", signal: signal() }),
+    (e: unknown) => e instanceof ProviderError && e.code === "provider_timeout",
+  );
+});
+
+test("cache: the same words within ten minutes reuse the answer with no new paid run; case and spaces don't matter", async () => {
+  let clock = 1_000_000;
+  const fake = fakeFetch([{ status: 200, body: found("r1", "A") }, { status: 200, body: found("r2", "B") }]);
+  const provider = new MonidWebSearchProvider(exaSettings, fake.impl, 1, { now: () => clock });
+  const first = await provider.search({ query: "Pogoda  Kraków", signal: signal() });
+  const again = await provider.search({ query: " pogoda kraków ", signal: signal() });
+  assert.equal(fake.calls.length, 1);
+  assert.equal(first.cached, undefined);
+  assert.equal(again.cached, true);
+  assert.deepEqual(again.output, first.output);
+  clock += WEB_SEARCH_CACHE_MS;
+  const later = await provider.search({ query: "pogoda kraków", signal: signal() });
+  assert.equal(fake.calls.length, 2);
+  assert.equal(later.runId, "r2");
+});
+
+test("cache: an empty answer is not kept, and cacheMs 0 turns the cache off", async () => {
+  const empty = fakeFetch([{ status: 200, body: completed() }, { status: 200, body: completed() }]);
+  const p1 = new MonidWebSearchProvider(exaSettings, empty.impl, 1);
+  await p1.search({ query: "q", signal: signal() });
+  await p1.search({ query: "q", signal: signal() });
+  assert.equal(empty.calls.length, 2);
+  const off = fakeFetch([{ status: 200, body: found("r1", "A") }, { status: 200, body: found("r2", "A") }]);
+  const p2 = new MonidWebSearchProvider(exaSettings, off.impl, 1, { cacheMs: 0 });
+  await p2.search({ query: "q", signal: signal() });
+  await p2.search({ query: "q", signal: signal() });
+  assert.equal(off.calls.length, 2);
+});
+
+test("second chance and cache: the deadlines still fit the app's 20 s", () => {
+  assert.ok(WEB_SEARCH_HEDGE_MS < EXA_SEARCH_TIMEOUT_MS);
+  assert.ok(WEB_SEARCH_HEDGE_MS + 8_000 <= WEB_SEARCH_TIMEOUT_MS, "Search1API started at the hedge time still has 8 s before the request deadline");
 });
 
 test("news and places are unchanged: one fixed endpoint each, no fallback", async () => {
