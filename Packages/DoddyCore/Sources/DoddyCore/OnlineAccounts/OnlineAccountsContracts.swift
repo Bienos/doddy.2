@@ -131,6 +131,9 @@ public struct RunResult: Codable, Equatable, Sendable {
     public var links: [RunLink]? = nil
     /// Structured listing fields, never extracted from the voice model's prose. Only live find_places may supply these.
     public var callDestinations: [CallDestination]? = nil
+    /// find_places only: the places in `text` as data (Google's listings through Doddy's server), for the merge with
+    /// Apple Maps near the user (`NearbyPlaces`). Older servers send none.
+    public var places: [ListedPlace]? = nil
     public let receipt: OnlineToolReceipt
 }
 

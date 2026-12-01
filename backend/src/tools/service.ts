@@ -1374,8 +1374,8 @@ export class CloudToolsService {
             confirmLabel: "Yes, search",
           }
         : tool === PLAN_EVENING_TOOL
-          ? eveningCard(args as PlanEveningArgs)
-          : monidCard(tool, args);
+          ? eveningCard(args as PlanEveningArgs, provider.placesSource)
+          : monidCard(tool, args, provider.placesSource);
     return { mode: this.mode, tool, preview, approvalId, expiresAt: new Date(expiresAt).toISOString() };
   }
 
@@ -1424,16 +1424,17 @@ export class CloudToolsService {
           // One places search with only the words and the area; the day, time, party and budget shape the answer here.
           const evening = args as PlanEveningArgs;
           const result = await provider.call({ tool: EVENING_SEARCH_TOOL, args: eveningSearch(evening), signal });
-          outcome = normalizeEvening(result.output, evening, eveningDay(now, request.timeZone, evening.day));
+          outcome = normalizeEvening(result.output, evening, eveningDay(now, request.timeZone, evening.day), provider.placesSource);
           runId = result.runId;
         } else {
           const result = await provider.call({ tool, args, signal });
-          outcome = normalizeMonidTool(tool, result.output, args);
+          outcome = normalizeMonidTool(tool, result.output, args, { ...(provider.placesSource ? { places: provider.placesSource } : {}), now, timeZone: request.timeZone });
           runId = result.runId;
         }
         const receipt = await this.receipt(userId, WEB_SECTION_ID, "read", tool, "succeeded", outcome.summary, null, runId);
         return { mode: this.mode, tool, text: outcome.text, count: outcome.count, truncated: outcome.truncated, receipt,
-          ...(tool === "find_places" && outcome.callDestinations ? { callDestinations: outcome.callDestinations } : {}) };
+          ...(tool === "find_places" && outcome.callDestinations ? { callDestinations: outcome.callDestinations } : {}),
+          ...(tool === "find_places" && outcome.places ? { places: outcome.places } : {}) };
       });
     } catch (error) {
       if (error instanceof AppError) throw error;

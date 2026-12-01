@@ -131,6 +131,18 @@ export const RunResultSchema = z
     count: z.number().int().min(0),
     truncated: z.boolean(),
     callDestinations: z.array(z.object({ name: z.string().min(1).max(120), phone: z.string().min(1).max(32) }).strict()).max(5).optional(),
+    /** find_places only: the places in `text`, as data for the app (its merge with Apple Maps near the user). */
+    places: z.array(z.object({
+      name: z.string().min(1).max(120),
+      address: z.string().max(160).optional(),
+      rating: z.number().min(0).max(5).optional(),
+      reviews: z.number().int().min(0).optional(),
+      phone: z.string().min(1).max(32).optional(),
+      hoursToday: z.string().max(120).optional(),
+      openNow: z.boolean().optional(),
+      latitude: z.number().min(-90).max(90).optional(),
+      longitude: z.number().min(-180).max(180).optional(),
+    }).strict()).max(5).optional(),
     /** check_email, check_outlook_email and list_todoist_tasks only: the same items as `text`, without previews. */
     items: z.array(ResultItemSchema).optional(),
     /** Writes: the provider's id for the draft or task (ADR-322). */
