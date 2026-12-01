@@ -17,8 +17,8 @@ public enum ServerPushKind: String, Equatable, Sendable {
     /// A deal watch found a new leaflet offer (decision 2026-11-13-leaflet-results-and-deal-watches): open Shopping, which
     /// reads the watch's matches (`GET /v1/deal-watches/{id}/offers`). Which watch, item, shop and price stay off the payload.
     case dealWatch = "deal-watch"
-    /// A fare watch found a deal (owner, 1 Dec 2026): the deal and its Kiwi.com link are read from `GET /v1/fare-watches`.
-    /// Which watch, route and price stay off the payload (the notification's own text names them).
+    /// A fare watch found a deal (owner, 1 Dec 2026): open Fare watches, which reads the deal and its Kiwi.com link from
+    /// `GET /v1/fare-watches`. Which watch, route and price stay off the payload, and off the notification's text too.
     case fareWatch = "fare-watch"
 
     /// Opens Messages when tapped (owner, 10 Nov 2026).
@@ -29,6 +29,9 @@ public enum ServerPushKind: String, Equatable, Sendable {
 
     /// Opens Shopping when tapped (13 Nov 2026). The app's screens wire this; DoddyCore only says it.
     public var opensShopping: Bool { self == .dealWatch }
+
+    /// Opens Fare watches when tapped (owner, 1 Dec 2026). The app's screens wire this; DoddyCore only says it.
+    public var opensFareWatches: Bool { self == .fareWatch }
 
     public static func parse(_ userInfo: [AnyHashable: Any]) -> ServerPushKind? {
         guard let hint = userInfo["doddy"] as? [String: Any], let kind = hint["kind"] as? String else { return nil }

@@ -205,6 +205,14 @@ extension TimerBanners {
             }
             return
         }
+        // A fare watch's deal (owner, 1 Dec 2026): Fare watches opens, where the route, the price and the Kiwi.com link are.
+        // The push says only its kind, and its text names none of them.
+        if serverPush?.opensFareWatches == true {
+            if action != UNNotificationDismissActionIdentifier {
+                await MainActor.run { ShortcutRouter.shared.fareWatchesOpened() }
+            }
+            return
+        }
         // The weekly tidy-up (ADR-228) opens its screen; nothing changes until the user taps.
         if TidyUp.isTidyUp(notificationID: requestID) {
             if action != UNNotificationDismissActionIdentifier {

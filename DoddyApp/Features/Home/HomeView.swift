@@ -69,6 +69,8 @@ struct HomeView: View {
     @State private var showFood = false
     /// Trips found in booking emails (decision 2026-11-11-travel-agent-plan, TRAVEL_EMAILS.md).
     @State private var showTrips = false
+    /// Fare watches, opened by a tap on a fare-watch push (owner, 1 Dec 2026).
+    @State private var showFareWatches = false
     @AppStorage(PreferenceKey.hideCharacterArt) private var hideCharacterArt = false
     /// First visit (ADR-326): until a conversation has really connected, Home keeps to talking and
     /// holds back the voice picker (ADR-443) and the Back Tap and Today offers.
@@ -150,6 +152,7 @@ struct HomeView: View {
             .sheet(isPresented: $showFood) { FoodView() }
             .sheet(isPresented: $showPolandPack) { PolandPackView() }
             .sheet(isPresented: $showTrips, onDismiss: { TripsModel.shared.reload() }) { TripsView() }
+            .sheet(isPresented: $showFareWatches) { FareWatchesView() }
             .sheet(isPresented: Binding(get: { router.isRecordingsPresented }, set: { router.isRecordingsPresented = $0 })) { RecordingsView() }
             .sheet(isPresented: $showCapabilities, onDismiss: openAbility) { CapabilitiesSheet(open: { abilityToOpen = $0 }) }
             .sheet(isPresented: $showFiles) { FilesSheet() }
@@ -208,6 +211,13 @@ struct HomeView: View {
                 router.isRadarRequested = false
                 guard scope.shows(.following) else { return }
                 showFollowing = true
+            }
+            // A fare watch's push, tapped (owner, 1 Dec 2026): Fare watches, where the deal and its Kiwi.com link are.
+            .onChange(of: router.isFareWatchesRequested, initial: true) { _, requested in
+                guard requested else { return }
+                router.isFareWatchesRequested = false
+                guard scope.shows(.following) else { return }
+                showFareWatches = true
             }
             // A price-alert push, tapped (decision 2026-11-14-price-alerts-screen): Shopping opens, and it opens Price alerts and
             // clears the request. Where Shopping is hidden in this build, nothing opens and the request is dropped.

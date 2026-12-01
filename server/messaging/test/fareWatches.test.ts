@@ -124,18 +124,22 @@ describe("Kiwi.com for fare watches", () => {
 // ---------- the message ----------
 
 describe("the message", () => {
-  const base = {
-    from: "Warszawa", to: "Lizbona", departs: "2027-03-12T06:10:00", returnDeparts: "2027-03-15T10:30:00", stops: 0, airlines: ["Wizz Air"],
-    priceMinor: 28_900, reason: "limit" as const, comparedMinor: 30_000, checkedAt: MORNING, timeZone: "Europe/Warsaw",
-  };
+  const base = { reason: "below_typical" as const };
 
-  test("names the route, dates, price, airline, stops, Kiwi.com and the time of the check; says it may change and nothing was booked", () => {
+  test("discreet, like a deal watch's push: never the route, dates, airline or price; says the app has the details and nothing was booked", () => {
     assert.equal(dealMessage({ ...base, language: "pl" }),
-      "Tani lot: Warszawa → Lizbona, 12.03–15.03, 289 zł (twój limit: 300 zł), Wizz Air, bez przesiadek. "
-      + "Cena z Kiwi.com sprawdzona o 10:00, może się zmienić. Link do Kiwi.com jest w aplikacji Doddy; nic nie zostało zarezerwowane.");
-    const en = dealMessage({ ...base, reason: "below_typical", comparedMinor: 45_000, stops: 1, returnDeparts: null, language: "en" });
-    assert.equal(en, "Cheap flight: Warszawa → Lizbona, 12.03, 289 zł (usually about 450 zł), Wizz Air, 1 stop. "
-      + "Price from Kiwi.com, checked at 10:00; it may change. The Kiwi.com link is in the Doddy app; nothing was booked.");
+      "Cena lotu, który obserwujesz, spadła. Szczegóły w aplikacji Doddy. Nic nie zostało zarezerwowane.");
+    assert.equal(dealMessage({ ...base, language: "en" }),
+      "A fare you're watching dropped. Details in the Doddy app. Nothing was booked.");
+    // At or under the limit may be the first price seen: not called a drop.
+    assert.equal(dealMessage({ reason: "limit", language: "pl" }),
+      "Cena lotu, który obserwujesz, mieści się w twoim limicie. Szczegóły w aplikacji Doddy. Nic nie zostało zarezerwowane.");
+    assert.equal(dealMessage({ reason: "limit", language: "en" }),
+      "A fare you're watching is within your price limit. Details in the Doddy app. Nothing was booked.");
+    for (const m of [dealMessage({ ...base, language: "pl" }), dealMessage({ reason: "limit", language: "en" })]) {
+      assert.equal(/\d/.test(m), false, "no price, date or time");
+      assert.equal(/zł|kiwi|→/i.test(m), false);
+    }
   });
 
   test("never a link; a tap opens the fare watches by kind only", () => {
@@ -303,7 +307,8 @@ describe("fare watches", { skip: dbSkip }, () => {
     await db.query("UPDATE outbound_messages SET send_at = now()");
     await dispatchDue(db, { push: w.push, sms: w.sms, cipher: testCipher });
     assert.equal(w.push.sent.length, 3);
-    assert.match(w.push.sent[0]!.body, /^Tani lot: Warszawa → Barcelona, 12\.02–14\.02, 360 zł \(zwykle ok\. 500 zł\), Ryanair, bez przesiadek\. Cena z Kiwi\.com sprawdzona o 10:00/);
+    assert.equal(w.push.sent[0]!.body, "Cena lotu, który obserwujesz, spadła. Szczegóły w aplikacji Doddy. Nic nie zostało zarezerwowane.");
+    assert.equal(w.push.sent[0]!.body.includes("Barcelona"), false, "the lock screen never shows the route");
     assert.deepEqual(w.push.sent[0]!.data, { kind: "fare-watch" });
 
     const list = (await w.api("GET", "/v1/fare-watches")).json() as { watches: { id: string; checks: number; lowestSeenPln: number; latestDeal: Record<string, unknown> }[] };
