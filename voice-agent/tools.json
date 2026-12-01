@@ -321,12 +321,11 @@
     {
       "type": "function",
       "name": "numbers",
-      "description": "Sums and conversions, worked out on the user's iPhone. Use it for every calculation or conversion the user asks for instead of doing it yourself, then say the result it returns. Runs at once: don't ask first. math: a sum (totals, splitting a bill, tips, percentages, recipe scaling). expression has only numbers with a dot for decimals, + - * / ^ for powers, % (a percent of the number before it) and brackets; no words, units or currency signs. For '15% of 80' send '80 * 15%'. units: a measurement: length, weight, volume (US cups, pints, gallons; 'uk gal' for imperial), temperature, speed, area or time; not currencies. currency: an amount of money between currencies, with the European Central Bank's daily reference rates; say the number and the rates' date the result gives. The result starts with 'converted' or 'failed'; never guess a rate if it failed.",
+      "description": "Conversions, worked out on the user's iPhone. Use it for every conversion the user asks for instead of doing it yourself, then say the result it returns. Runs at once: don't ask first. A sum or a percentage is calculate, not this. units: a measurement: length, weight, volume (US cups, pints, gallons; 'uk gal' for imperial), temperature, speed, area or time; not currencies. currency: an amount of money between currencies, with the European Central Bank's daily reference rates; say the number and the rates' date the result gives. The result starts with 'converted' or 'failed'; never guess a rate if it failed.",
       "parameters": {
         "type": "object",
         "properties": {
-          "action": {"type": "string", "enum": ["math", "units", "currency"], "description": "What to do: math, units, currency."},
-          "expression": {"type": "string", "description": "math: The sum, e.g. '(124.50 + 37) / 3' or '80 * 15%'. At most 200 characters."},
+          "action": {"type": "string", "enum": ["units", "currency"], "description": "What to do: units, currency."},
           "value": {"type": "number", "description": "units: The amount to convert, e.g. 5 or 2.5."},
           "from": {"type": "string", "description": "units: The unit it is in, as a standard symbol or English name, e.g. 'mi', 'lb', 'cup', '°F', 'km/h', 'ft2'. currency: The currency it is in, as a three-letter code, e.g. EUR, PLN, USD, GBP."},
           "to": {"type": "string", "description": "units: The unit to convert to, e.g. 'km', 'kg', 'ml', '°C', 'mph', 'm2'. currency: The currency to convert to, as a three-letter code."},
@@ -334,7 +333,7 @@
         },
         "required": ["action"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"math": "calculate", "units": "convert_units", "currency": "convert_currency"}}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced", "actions": {"units": "convert_units", "currency": "convert_currency"}}
     },
     {
       "type": "function",
@@ -429,7 +428,7 @@
         },
         "required": ["expression"]
       },
-      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_7001m4n80pe0f7wrkgp6kcv9h5wj", "grouped_into": "numbers"}
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 60, "elevenlabs_tool_id": "tool_7001m4n80pe0f7wrkgp6kcv9h5wj"}
     },
     {
       "type": "function",
