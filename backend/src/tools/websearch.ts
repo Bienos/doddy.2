@@ -72,6 +72,19 @@ export function webSearchRequest(source: WebSearchSource, query: string): { prov
 export const WEB_SEARCH_TIMEOUT_MS = 15_000;
 export const EXA_SEARCH_TIMEOUT_MS = 8_000;
 
+/**
+ * A slow Exa search gets a second chance: when Exa has not answered
+ * after WEB_SEARCH_HEDGE_MS (about its catalog p50 of 3.4 s), the same words also go to Search1API, and the
+ * first readable answer is used; the other request is cancelled. Before this, a slow Exa search ran to its
+ * 8 s deadline and then failed with no fallback. Cost: at most one extra Search1API run (about $0.001) on a
+ * slow search; Monid may still bill the cancelled run. The day's web search count is still taken once.
+ */
+export const WEB_SEARCH_HEDGE_MS = 3_500;
+/** The same words asked again within this time get the earlier answer, with no new paid run. */
+export const WEB_SEARCH_CACHE_MS = 10 * 60_000;
+/** At most this many cached answers; the oldest goes first. Held in memory only, never written down. */
+export const WEB_SEARCH_CACHE_MAX = 200;
+
 export const WebSearchInput = z.object({ query: z.string().trim().min(1).max(200) }).strict();
 
 export const WEB_SECTION = {
@@ -96,6 +109,8 @@ export interface MonidRun {
 /** A finished web search, with the endpoint that answered: its `output` is read in that endpoint's shape. */
 export interface WebSearchRun extends MonidRun {
   source: WebSearchSource;
+  /** True when the answer came from the short in-memory cache, not a new run. */
+  cached?: boolean;
 }
 
 export interface WebSearchProvider {
@@ -383,6 +398,12 @@ export class EndpointRefused extends ProviderError {}
 export interface MonidProviderOptions {
   /** Exa's own deadline (EXA_SEARCH_TIMEOUT_MS); tests shorten it. */
   exaTimeoutMs?: number;
+  /** When a slow Exa search also goes to Search1API (WEB_SEARCH_HEDGE_MS); tests shorten it. */
+  hedgeMs?: number;
+  /** How long an answer is reused (WEB_SEARCH_CACHE_MS); 0 turns the cache off. */
+  cacheMs?: number;
+  /** The clock, for the cache; tests replace it. */
+  now?: () => number;
   /** Content-free server log lines (the fallback); never the search words. */
   log?: (line: Record<string, unknown>) => void;
 }
@@ -418,15 +439,87 @@ export class MonidWebSearchProvider implements WebSearchProvider {
     return true;
   }
 
+  /** Recent answers by endpoint and normalised words; in memory only, lost on restart. */
+  private readonly cache = new Map<string, { run: WebSearchRun; at: number }>();
+
   async search({ query, signal }: { query: string; signal: AbortSignal }): Promise<WebSearchRun> {
     const first = this.settings.webSearchProvider;
-    try {
-      return await this.searchOn(first, query, signal);
-    } catch (error) {
-      if (first !== "exa" || !(error instanceof EndpointRefused) || signal.aborted) throw error;
-      this.options.log?.({ level: "warn", event: "web_search_fallback", from: "exa", to: "search1api", code: error.code });
-      return await this.searchOn("search1api", query, signal);
+    const ttl = this.options.cacheMs ?? WEB_SEARCH_CACHE_MS;
+    const now = this.options.now ?? Date.now;
+    const key = `${first}\u0000${query.trim().toLowerCase().replace(/\s+/g, " ")}`;
+    const hit = ttl > 0 ? this.cache.get(key) : undefined;
+    if (hit && now() - hit.at < ttl) {
+      this.options.log?.({ level: "info", event: "web_search_cache_hit" });
+      return { ...hit.run, cached: true };
     }
+    if (hit) this.cache.delete(key);
+    const run = first === "exa" ? await this.exaWithBackup(query, signal) : await this.searchOn(first, query, signal);
+    if (ttl > 0 && hasResults(run.output)) {
+      this.cache.set(key, { run, at: now() });
+      while (this.cache.size > WEB_SEARCH_CACHE_MAX) this.cache.delete(this.cache.keys().next().value as string);
+    }
+    return run;
+  }
+
+  /**
+   * Exa first. Search1API also runs when Exa refused the request (the old one fallback, at once) or has
+   * not answered after the hedge time; the first readable answer wins and the other is cancelled. When Exa
+   * times out while Search1API is running, Search1API's answer is waited for. Every other Exa failure
+   * (BLOCKED, Monid refusing the key or payment, rate limits, 5xx, an unreadable answer) still ends the
+   * search with that error, and a running Search1API request is cancelled: the same wallet pays for it,
+   * and a control is not to be worked around.
+   */
+  private exaWithBackup(query: string, signal: AbortSignal): Promise<WebSearchRun> {
+    return new Promise<WebSearchRun>((resolve, reject) => {
+      const exaStop = new AbortController();
+      const backupStop = new AbortController();
+      let settled = false;
+      let backupState: "idle" | "running" | "failed" = "idle";
+      let exaError: unknown = null;
+      const finish = (done: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        done();
+      };
+      const startBackup = (reason: "slow" | "refused") => {
+        if (backupState !== "idle" || settled || signal.aborted) return;
+        backupState = "running";
+        this.options.log?.({ level: "warn", event: reason === "slow" ? "web_search_hedge" : "web_search_fallback", from: "exa", to: "search1api" });
+        this.searchOn("search1api", query, AbortSignal.any([signal, backupStop.signal])).then(
+          (run) => finish(() => {
+            exaStop.abort();
+            resolve(run);
+          }),
+          (error) => {
+            backupState = "failed";
+            if (exaError !== null) finish(() => reject(exaError instanceof EndpointRefused ? error : exaError));
+          },
+        );
+      };
+      const timer = setTimeout(() => startBackup("slow"), this.options.hedgeMs ?? WEB_SEARCH_HEDGE_MS);
+      this.searchOn("exa", query, AbortSignal.any([signal, exaStop.signal])).then(
+        (run) => finish(() => {
+          backupStop.abort();
+          resolve(run);
+        }),
+        (error) => {
+          exaError = error;
+          if (settled) return;
+          if (error instanceof EndpointRefused && !signal.aborted) {
+            if (backupState === "idle") startBackup("refused");
+            else if (backupState === "failed") finish(() => reject(error));
+            return;
+          }
+          const timedOut = error instanceof ProviderError && error.code === "provider_timeout" && !signal.aborted;
+          if (timedOut && backupState === "running") return;
+          finish(() => {
+            backupStop.abort();
+            reject(error);
+          });
+        },
+      );
+    });
   }
 
   async call({ tool, args, signal }: { tool: MonidToolName; args: Record<string, unknown>; signal: AbortSignal }): Promise<MonidRun> {
@@ -494,6 +587,13 @@ export class MonidWebSearchProvider implements WebSearchProvider {
     if (!response.ok) throw new ProviderError("provider_unavailable");
     throw new ProviderError("malformed_provider_result");
   }
+}
+
+/** A web search answer worth reusing: a `results` list with at least one entry. */
+function hasResults(output: unknown): boolean {
+  if (typeof output !== "object" || output === null || Array.isArray(output)) return false;
+  const results = (output as Record<string, unknown>).results;
+  return Array.isArray(results) && results.length > 0;
 }
 
 function isAbort(error: unknown): boolean {
