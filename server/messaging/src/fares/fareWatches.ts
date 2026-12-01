@@ -5,9 +5,10 @@
 // for a return trip, adults, "direct only" and an optional price limit. The worker searches Kiwi.com for it every
 // FARE_WATCHES_CHECK_HOURS (twice a day by default; src/fares/kiwi.ts, one fixed tool), keeps the cheapest price of every
 // check, and when that price is clearly a deal (src/fares/rule.ts) records it once and tells the user: a notification,
-// or a text when a notification can't reach them (reachOut.ts). The message names the route, the dates, the price, the
-// airline and stops, that the price is Kiwi.com's from <time> and may change; the app shows the deal with its kiwi.com
-// link (GET /v1/fare-watches). Nothing is ever booked or paid.
+// or a text when a notification can't reach them (reachOut.ts). The message is discreet (owner, 1 Dec 2026): it says a
+// fare the user watches dropped or is within their limit, never the route, dates or price; the app shows the deal, that
+// the price is Kiwi.com's from <time> and may change, and its kiwi.com link (GET /v1/fare-watches). Nothing is ever
+// booked or paid.
 //
 // What is kept: the route and dates, encrypted (associated data "{account}:fare-watch:{id}"); the limit, language and
 // time zone in plain; each check's cheapest price (grosze) and time; each deal's price and its itinerary, encrypted
@@ -23,7 +24,7 @@ import { DEFAULT_FARE_WATCH_SETTINGS, type FareWatchSettings } from "../config.j
 import { hmacSha256, type TextCipher } from "../crypto.js";
 import { inTransaction, type Db } from "../db.js";
 import type { PushSender } from "../providers/types.js";
-import { inQuietHours, isValidTimeZone, localClock, QUIET_HOURS_DEFAULT, type QuietHours } from "../quietHours.js";
+import { inQuietHours, isValidTimeZone, QUIET_HOURS_DEFAULT, type QuietHours } from "../quietHours.js";
 import { asText, reachOut } from "../reachOut.js";
 import { type FareOption, type FareQuery, type FareSearch, FareSearchError, KIWI_TIMEOUT_MS, KiwiFareSearch } from "./kiwi.js";
 import { judgeFare, REPEAT_WINDOW_MS, TYPICAL_WINDOW } from "./rule.js";
@@ -382,31 +383,19 @@ async function checkOne(ctx: FareWatchContext, w: WatchRow): Promise<string> {
 
 // ---------- telling ----------
 
-const pln = (minor: number) => String(Math.round(minor / 100));
-const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
-
 /**
- * The message, from checked fields only: the route as the user named it (letters only, createBody), Kiwi's dates, times,
- * stops and short airline names (src/fares/kiwi.ts), the price and the time of the check. Never a link: the link is in
- * the app.
+ * The message: discreet, like a deal watch's push (dealWatches.ts pushText), because it shows on a lock screen and a text
+ * can be read by anyone holding the phone. A kind of news only, never the route, the dates, the airline or the price; the
+ * app shows the deal with its Kiwi.com link (GET /v1/fare-watches). "Dropped" only for a price clearly under what this
+ * watch usually saw; a price at or under the user's limit may be the first one seen, so it says that instead.
  */
-export function dealMessage(d: {
-  from: string; to: string; departs: string; returnDeparts: string | null; stops: number; airlines: string[];
-  priceMinor: number; reason: "limit" | "below_typical"; comparedMinor: number; checkedAt: Date; timeZone: string; language: "pl" | "en";
-}): string {
-  const dates = `${dayMonth(d.departs)}${d.returnDeparts ? `–${dayMonth(d.returnDeparts)}` : ""}`;
-  const airline = d.airlines.slice(0, 2).join(" + ").slice(0, 60);
-  const at = localClock(d.checkedAt, d.timeZone);
+export function dealMessage(d: { reason: "limit" | "below_typical"; language: "pl" | "en" }): string {
   if (d.language === "pl") {
-    const stops = d.stops === 0 ? "bez przesiadek" : d.stops === 1 ? "1 przesiadka" : `${d.stops} przesiadki`;
-    const why = d.reason === "limit" ? `twój limit: ${pln(d.comparedMinor)} zł` : `zwykle ok. ${pln(d.comparedMinor)} zł`;
-    return `Tani lot: ${d.from} → ${d.to}, ${dates}, ${pln(d.priceMinor)} zł (${why}), ${airline ? `${airline}, ` : ""}${stops}. `
-      + `Cena z Kiwi.com sprawdzona o ${at}, może się zmienić. Link do Kiwi.com jest w aplikacji Doddy; nic nie zostało zarezerwowane.`;
+    return (d.reason === "limit" ? "Cena lotu, który obserwujesz, mieści się w twoim limicie." : "Cena lotu, który obserwujesz, spadła.")
+      + " Szczegóły w aplikacji Doddy. Nic nie zostało zarezerwowane.";
   }
-  const stops = d.stops === 0 ? "direct" : d.stops === 1 ? "1 stop" : `${d.stops} stops`;
-  const why = d.reason === "limit" ? `your limit: ${pln(d.comparedMinor)} zł` : `usually about ${pln(d.comparedMinor)} zł`;
-  return `Cheap flight: ${d.from} → ${d.to}, ${dates}, ${pln(d.priceMinor)} zł (${why}), ${airline ? `${airline}, ` : ""}${stops}. `
-    + `Price from Kiwi.com, checked at ${at}; it may change. The Kiwi.com link is in the Doddy app; nothing was booked.`;
+  return (d.reason === "limit" ? "A fare you're watching is within your price limit." : "A fare you're watching dropped.")
+    + " Details in the Doddy app. Nothing was booked.";
 }
 
 /** Deals the account was sent a message about (a notification or a text) in the last 24 hours. */
@@ -445,15 +434,12 @@ export async function tellFareWatches(ctx: FareWatchContext): Promise<Record<str
         const mark = async (ids: string[], by: "push" | "text" | "app") =>
           c.query("UPDATE fare_deals SET told_at = $2, told_by = $3 WHERE id = ANY($1::uuid[])", [ids, now, by]);
         if (rest.length) await mark(rest.map((d) => d.id), "app");
+        // The message points to the app, so a deal the app couldn't show is not told.
         const route = openRoute(ctx, w);
         const details = openDeal(ctx, w.account_id, best!);
         if (!route || !details) { await mark([best!.id], "app"); return "unreadable"; }
         if (await messagesLastDay(c, w.account_id, now) >= ctx.settings.pushesPerDay) { await mark([best!.id], "app"); return "over_cap"; }
-        const body = dealMessage({
-          from: route.from, to: route.to, departs: details.departs, returnDeparts: details.returnDeparts, stops: details.stops,
-          airlines: details.airlines, priceMinor: best!.price_minor, reason: best!.reason, comparedMinor: best!.compared_minor,
-          checkedAt: best!.found_at, timeZone: w.time_zone, language: w.language,
-        });
+        const body = dealMessage({ reason: best!.reason, language: w.language });
         const result = await reachOut(c, {
           accountId: w.account_id, source: "fare_watch", pushKey: `fare-watch:${best!.id}`, textKey: `fare-watch-text:${best!.id}`,
           pushBody: body, textBody: asText(body), now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: ctx.log,

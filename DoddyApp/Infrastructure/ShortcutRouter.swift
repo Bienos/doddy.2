@@ -334,6 +334,18 @@ final class ShortcutRouter {
         isPriceAlertsRequested = true
     }
 
+    /// A fare-watch push was tapped (owner, 1 Dec 2026): Home opens Fare watches, where the deal, its Kiwi.com price and
+    /// link are read from the server (the notification names none of them). Navigation only: it starts nothing and sends
+    /// nothing. Home takes it once (its `.onChange`).
+    var isFareWatchesRequested = false
+
+    func fareWatchesOpened() {
+        guard mayGoAhead(.openNoteSheet, again: { [self] in fareWatchesOpened() }) else { return }
+        guard !isVoicePresented, drafts.shown == nil else { return }
+        isSetupPresented = false
+        isFareWatchesRequested = true
+    }
+
     /// DODDY Capture (ADR-588): Recordings is a sheet on Home. A link, the island's Open button and
     /// "Open Latest Recording" all come here. Navigation only: it never starts or stops anything.
     var isRecordingsPresented = false

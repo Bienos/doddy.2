@@ -10,7 +10,7 @@ import SwiftUI
 // Nothing is booked or paid here: "Book on Kiwi.com" opens Kiwi.com, stays open Booking.com and Airbnb with the days
 // filled in, and "Doddy compares stays" is a background task with its own yes card.
 // Words built in DoddyCore (`TripPlanText`, `StaySearch`, `TripCheckText`, `TripHomeCard`, `TravelScanProblem`) are
-// shown verbatim.
+// shown verbatim. Under the trips, "Fare watches" opens the flights Doddy's server keeps an eye on (FareWatchesView).
 
 struct TripsView: View {
     private enum Mode { case flights, stays }
@@ -44,6 +44,8 @@ struct TripsView: View {
     @State private var askGmail = false
     @State private var confirmForget = false
     @State private var forgetFailed = false
+    @State private var showFareWatches = false
+    private let fareWatches = FareWatchesModel.shared
     private let polish = TripsModel.polish
 
     var body: some View {
@@ -57,6 +59,10 @@ struct TripsView: View {
                         case .stays: stays
                         }
                         yourTrips
+                        // Fare watches (owner, 1 Dec 2026): the row shows once the server has answered that they are on.
+                        if ReleaseScopeStore.current.shows(.following), fareWatches.state.phase == .loaded {
+                            FareWatchesRow { showFareWatches = true }
+                        }
                     }
                     .padding(16)
                     .readableColumn()
@@ -104,6 +110,10 @@ struct TripsView: View {
                 Button("OK") {}
             }
             .alert("The trips couldn't be deleted from this iPhone.", isPresented: $forgetFailed) { Button("OK") {} }
+            .sheet(isPresented: $showFareWatches) { FareWatchesView() }
+            .task {
+                if ReleaseScopeStore.current.shows(.following) { await fareWatches.refresh() }
+            }
         }
     }
 

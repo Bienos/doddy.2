@@ -679,6 +679,10 @@ struct RootView: View {
         .onChange(of: router.isRadarRequested) { _, requested in
             if requested { selectedTab = .home }
         }
+        // Fare watches is a sheet on Home too: a fare-watch push tapped on another tab comes back to Home first.
+        .onChange(of: router.isFareWatchesRequested) { _, requested in
+            if requested { selectedTab = .home }
+        }
         // Shopping is a sheet on Home too: a price-alert push tapped on another tab comes back to Home first.
         .onChange(of: router.isPriceAlertsRequested) { _, requested in
             if requested { selectedTab = .home }
