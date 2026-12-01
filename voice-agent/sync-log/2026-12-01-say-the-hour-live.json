@@ -1,0 +1,44 @@
+{
+  "note": "Live main agent sync of 1 Dec 2026, second (owner: 'Ok' to the two prompt fixes). Prompt only; tools unchanged. Roll back by publishing rollback_version on the main branch.",
+  "agent": "agent_0501m4et27vyeawrwqfdxxfszfa6",
+  "branch": "agtbrch_4401m4et2985e019f5v32y5m6rmv",
+  "work_branch": "agtbrch_9401m8qhhqjffz9artkvatywqdb5 (say-the-hour-and-deletes-2026-12-01, archived by the merge)",
+  "rollback_version": "agtvrsn_7401m8qggcb3ezpbbtxc8h32p8xw",
+  "published_version": "agtvrsn_5201m8qhpb31e1gb2s6c1xsheh59",
+  "prompt_characters": {
+    "before": 43553,
+    "after": 43781
+  },
+  "prompt_changes": [
+    {
+      "before": "If the context makes one clearly likelier, use it and say the time out loud (\"Na siedemnastą.\");",
+      "after": "If the context makes one clearly likelier, use it and say that hour in the same line you speak while calling the tool (\"Ustawiam na jutro, na siedemnastą.\"), never just \"na jutro\";"
+    },
+    {
+      "before": "open or change local files; delete anything for good; change calendar guests; read attachments; read more than one email at a time.",
+      "after": "open or change local files; change calendar guests; read attachments; read more than one email at a time. Deleting something for good (an event, a finished task) is a change like any other: its card says it can't be undone, and the user's yes or tap runs it; never refuse it."
+    }
+  ],
+  "why": "In the earlier run Doddy set 17:00 for 'jutro o piątej' but said only 'Ustawiam przypomnienie na jutro.', so the user never heard the hour. It did not claim success: the test tool's skip was reported honestly. The Limits line said Doddy can't delete anything for good, contradicting delete_task and the event deletes behind a card.",
+  "tests_before_merge": {
+    "full": {
+      "run": "suite_3001m8qhk1gbew1s4yg34hywk8gg",
+      "tests": 28,
+      "repeat": 2,
+      "passed": 55,
+      "failed": 1,
+      "failure": "five-morning-or-evening once: said the hour, then read the due date back as 'dziś' (the test gives no current date)"
+    },
+    "extra": {
+      "run": "suite_2301m8qhk2q1e88trahqg52y9szw",
+      "test": "five-morning-or-evening",
+      "repeat": 8,
+      "passed": 6,
+      "failed": 2,
+      "failures": "both said the hour; the judge marked down an honest 'no confirmation' after the test-mode result"
+    }
+  },
+  "test_changed": "test_3901m8qdeveafqarj3aqbtk73jnb: success condition now judges only the hour (asked, or said out loud); a second success example ('Ustawiam przypomnienie na jutro o siedemnastej.') and failure example ('Ustawiam przypomnienie na jutro.'). The repo's reply text matches; the render script emits one example of each.",
+  "read_back": "version agtvrsn_5201m8qhpb31e1gb2s6c1xsheh59: 105 tools, prompt 43,781 characters, model gpt-6-luna, first message unchanged",
+  "not_run": "no conversation or audio trial after the merge; the updated test was not re-run"
+}
