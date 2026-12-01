@@ -644,7 +644,7 @@ const live = {
 
 test("config: Monid is optional in live mode, validated when set, ignored in mock mode", () => {
   assert.equal(loadConfig(live).monid, null);
-  assert.deepEqual(loadConfig({ ...live, MONID_API_KEY: "monid_live_abcdefgh123" }).monid, { apiKey: "monid_live_abcdefgh123", baseUrl: "https://api.monid.ai", webSearchProvider: "exa" });
+  assert.deepEqual(loadConfig({ ...live, MONID_API_KEY: "monid_live_abcdefgh123" }).monid, { apiKey: "monid_live_abcdefgh123", baseUrl: "https://api.monid.ai", webSearchProvider: "exa", placesProvider: "anyapi" });
   assert.throws(() => loadConfig({ ...live, MONID_API_KEY: "sk-not-monid" }), (e: unknown) => e instanceof ConfigError && /MONID_API_KEY must look like/.test(e.message));
   assert.throws(() => loadConfig({ ...live, MONID_API_KEY: "monid_live_abcdefgh123", MONID_BASE_URL: "http://api.monid.ai" }), /https origin/);
   assert.equal(loadConfig({ MONID_API_KEY: "monid_live_abcdefgh123" }).monid, null);

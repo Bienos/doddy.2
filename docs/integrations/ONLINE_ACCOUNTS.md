@@ -267,3 +267,13 @@ ElevenLabs so Doddy can speak it (ElevenLabs keeps conversation recordings and t
 to the Doddy server. Web search sends only the search words, to the Doddy server and on to Monid and its search
 provider; the results reach ElevenLabs during a conversation like the other tools' results. Email previews, file names, page titles and tasks therefore reach ElevenLabs when you ask about
 them. Settings → Privacy says so.
+
+## 2026-12-01: places through Google Maps (anyapi `/maps.search`)
+
+`find_places` and `plan_evening` ask Monid's anyapi `/maps.search` (route `lynx`, language `pl`, 20 results; about
+$0.0012 a search) by default; `DODDY_PLACES_PROVIDER=litescrape` switches back to `/google/local`. One real run
+(1 Dec 2026, run `01M8RQFG8S5740HTSCX4CV48EG`, $0.00122, 2.85 s) answered `output.data.items[]` with `name`, `address`,
+`category`, `rating`, `reviewCount`, `phone`, `website`, `latitude`, `longitude`, `permanentlyClosed` and
+`hours: [{ day, hours }]` (Polish day names). The server drops places closed for good, ranks by a weighted rating
+(`placeScore`), shows at most 5 with today's hours and whether Google's hours say open now, and returns them as data in
+`places` besides the text (the app merges them with Apple Maps near the user).

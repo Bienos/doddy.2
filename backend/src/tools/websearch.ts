@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { MonidSettings } from "../config.js";
 import { ProviderError } from "../errors.js";
-import { BOOKING_PAGE_NOTE, bookingPage, listingBookingPage } from "./bookingPages.js";
-import { FOOD_PAGE_NOTE, foodPage, listingFoodPage } from "./foodPages.js";
+import { BOOKING_PAGE_NOTE, type BookingPage, bookingPage, listingBookingPage } from "./bookingPages.js";
+import { FOOD_PAGE_NOTE, type FoodPage, foodPage, listingFoodPage } from "./foodPages.js";
 import { clip, type ToolOutcome } from "./catalog.js";
 
 /**
@@ -117,6 +117,8 @@ export interface WebSearchProvider {
   readonly mode: "mock" | "live";
   /** The endpoint web search asks first (DODDY_WEB_SEARCH_PROVIDER); the card shows its price. */
   readonly searchSource: WebSearchSource;
+  /** The places endpoint find_places and plan_evening ask (DODDY_PLACES_PROVIDER); absent means the default. */
+  readonly placesSource?: PlacesSource;
   isConfigured(): boolean;
   search(input: { query: string; signal: AbortSignal }): Promise<WebSearchRun>;
   /** One of the fixed Monid tools below (ADR-489). The endpoint comes from MONID_TOOLS, never from the model. */
@@ -130,11 +132,31 @@ export interface WebSearchProvider {
 //  - search1api /news (POST body `query`, `max_results`, `time_range`): $0.001 per search, a search
 //    with no articles is free. Answer: ranked articles with `title`, `link`, `snippet`,
 //    `published_date` (inspect summary; assumed in `results[]`, as /search is).
-//  - litescrape /google/local (GET `q`, `location`): $0.00015 per call. Answer `local_results[]` with
-//    `title`, `rating`, `reviews`, `address`, `phone`, `hours` (inspect summary). Alpha upstream.
 // Weather: every Monid weather endpoint found (AccuWeather $0.05, Weather Underground $0.02,
 // an Open-Meteo relay $0.0055) documents its input but not its answer; reading it needs one paid
 // run, which needs the owner's yes. Not built.
+//
+// Places (find_places and plan_evening; owner, 1 Dec 2026: "ok" to better places). Two fixed endpoints, the server's
+// setting DODDY_PLACES_PROVIDER picks one; the model's words are only the search words and the area:
+//  - anyapi /maps.search (default since 1 Dec 2026): Google Maps place records, route "lynx" fixed here. Monid's
+//    catalog, read 1 Dec 2026: lynx $0.00122 per call, 99.4% uptime, 2.6 s median; lynx is the cheapest stable route
+//    that returns `hours` and `permanentlyClosed` (giraffe/tiger/axolotl don't). One real run (1 Dec 2026 11:57 UTC,
+//    run 01M8RQFG8S5740HTSCX4CV48EG, "apteka" in "Mokotów, Warszawa, Polska", language pl, limit 10) COMPLETED in
+//    2.85 s, $0.00122, with `output.found` and `output.data.items[{ name, address, category, categories[], city,
+//    rating, reviewCount, phone ("+48228523331"), website, latitude, longitude, permanentlyClosed, placeId, url,
+//    image, hours: [{ day: "wtorek", hours: "09:00–22:00" | "Czynne całą dobę" | "Zamknięte" }] }]`.
+//  - litescrape /google/local (GET `q`, `location`): $0.00015 per call, `local_results[]` with `title`, `rating`,
+//    `reviews`, `address`, `phone`, `hours`. Alpha upstream; kept for DODDY_PLACES_PROVIDER=litescrape (rollback).
+
+export const PLACES_PROVIDERS = ["anyapi", "litescrape"] as const;
+export type PlacesSource = (typeof PLACES_PROVIDERS)[number];
+export const DEFAULT_PLACES_PROVIDER: PlacesSource = "anyapi";
+
+/** Each fixed places endpoint, and what the card says Doddy pays for one search there. */
+export const MONID_PLACES = {
+  anyapi: { provider: "anyapi", endpoint: "/maps.search", route: "lynx", limit: 20, language: "pl", price: "about $0.0012 per search" },
+  litescrape: { provider: "litescrape", endpoint: "/google/local", price: "about $0.0002 per search" },
+} as const;
 
 export const MONID_TOOLS = {
   news_search: {
@@ -145,9 +167,6 @@ export const MONID_TOOLS = {
     blurb: "Looks up recent news articles when you ask and says where each came from. Doddy pays per search. On until you switch it off.",
   },
   find_places: {
-    provider: "litescrape",
-    endpoint: "/google/local",
-    price: "about $0.0002 per search",
     title: "Find places",
     blurb: "Finds places (cafés, shops, opening hours, ratings) near a town you name. Doddy pays per search. On until you switch it off.",
   },
@@ -156,34 +175,263 @@ export type MonidToolName = keyof typeof MONID_TOOLS;
 export const MONID_TOOL_NAMES = Object.keys(MONID_TOOLS) as MonidToolName[];
 export const isMonidTool = (name: string): name is MonidToolName => (MONID_TOOL_NAMES as string[]).includes(name);
 
+/** What one search with this tool costs Doddy, as the card says it. */
+export function monidPrice(tool: MonidToolName, places: PlacesSource = DEFAULT_PLACES_PROVIDER): string {
+  return tool === "news_search" ? MONID_TOOLS.news_search.price : MONID_PLACES[places].price;
+}
+
 export const MONID_TOOL_INPUT = {
   news_search: z.object({ query: z.string().trim().min(1).max(200), recent: z.enum(["day", "week", "month"]).optional() }).strict(),
   find_places: z.object({ query: z.string().trim().min(1).max(200), near: z.string().trim().min(1).max(120) }).strict(),
 } as const;
 
-/** The exact Monid request for a tool: provider, endpoint and input fixed here. */
-export function monidRequest(tool: MonidToolName, args: Record<string, unknown>): { provider: string; endpoint: string; input: Record<string, unknown> } {
-  const def = MONID_TOOLS[tool];
+/** The exact Monid request for a tool: provider, endpoint and input fixed here; the model's words are only query and area. */
+export function monidRequest(tool: MonidToolName, args: Record<string, unknown>, places: PlacesSource = DEFAULT_PLACES_PROVIDER): { provider: string; endpoint: string; input: Record<string, unknown> } {
   if (tool === "news_search") {
+    const def = MONID_TOOLS.news_search;
     return { provider: def.provider, endpoint: def.endpoint, input: { query: args.query, max_results: 5, ...(typeof args.recent === "string" ? { time_range: args.recent } : {}) } };
   }
+  if (places === "anyapi") {
+    const def = MONID_PLACES.anyapi;
+    return { provider: def.provider, endpoint: def.endpoint, input: { query: args.query, location: args.near, language: def.language, limit: def.limit, route: def.route } };
+  }
+  const def = MONID_PLACES.litescrape;
   return { provider: def.provider, endpoint: def.endpoint, input: { queryParams: { q: args.query, location: args.near } } };
 }
 
 /** What the card says before a paid lookup: the exact words, and what it costs Doddy. */
-export function monidCard(tool: MonidToolName, args: Record<string, unknown>): { title: string; lines: string[]; confirmLabel: string } {
+export function monidCard(tool: MonidToolName, args: Record<string, unknown>, places: PlacesSource = DEFAULT_PLACES_PROVIDER): { title: string; lines: string[]; confirmLabel: string } {
   const def = MONID_TOOLS[tool];
   const words = tool === "news_search"
     ? [`News about: ${args.query as string}${typeof args.recent === "string" ? ` (last ${args.recent})` : ""}`]
     : [`Looking for: ${args.query as string}`, `Near: ${args.near as string}`];
   return {
     title: `${def.title}?`,
-    lines: [...words, `Your words go to Doddy's server and a search provider (Monid). Doddy pays ${def.price}; there is a daily limit.`],
+    lines: [...words, `Your words go to Doddy's server and a search provider (Monid). Doddy pays ${monidPrice(tool, places)}; there is a daily limit.`],
     confirmLabel: "Yes, search",
   };
 }
 
-export function normalizeMonidTool(tool: MonidToolName, output: unknown, args: Record<string, unknown>): ToolOutcome {
+// ------------------------------------------------------------------ places: reading and ranking
+
+export const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** Day names a listing's weekly table uses (the anyapi request asks for Polish; English is read too). */
+const DAY_NAMES: Record<string, Weekday> = {
+  niedziela: "sunday", poniedziałek: "monday", wtorek: "tuesday", środa: "wednesday", czwartek: "thursday", piątek: "friday", sobota: "saturday",
+  sunday: "sunday", monday: "monday", tuesday: "tuesday", wednesday: "wednesday", thursday: "thursday", friday: "friday", saturday: "saturday",
+};
+
+/** Listing words that mean the place isn't open at all any more (or for a while). Only these, or the source's own flag, drop a place. */
+export const CLOSED_FOR_GOOD = /permanently closed|temporarily closed|closed permanently|closed temporarily|zamknięte na stałe|tymczasowo zamknięte|zamknięte tymczasowo/i;
+
+/** One place listing as Doddy may say it, read the same way from either places endpoint. Everything else is dropped. */
+export interface PlaceListing {
+  name: string;
+  /** The listing's category ("Apteka", "Italian restaurant"). */
+  kind: string | null;
+  address: string | null;
+  rating: number | null;
+  reviews: number | null;
+  /** The listing's price level ("$$"). */
+  price: string | null;
+  phone: string | null;
+  /** The place's position as the listing gives it (a business, not the user); null when the source has none. */
+  latitude: number | null;
+  longitude: number | null;
+  /** Hours per weekday from the listing's weekly table, as given. */
+  week: Partial<Record<Weekday, string>> | null;
+  /** The line a listing shows about now ("Open ⋅ Closes 11 PM"), when the source gives one. */
+  nowLine: string | null;
+  /** The source marks it permanently or temporarily closed. */
+  closedForGood: boolean;
+  booking: BookingPage | null;
+  food: FoodPage | null;
+}
+
+/** Listings read from one answer; anything after these is ignored. */
+const LISTINGS_READ = 20;
+
+/**
+ * The listings of a places answer, in the shape of the endpoint that answered: anyapi `{ found, data: { items[] } }`,
+ * Litescrape `{ local_results[] }`. An answer that isn't an object, or whose list isn't a list, is malformed; a
+ * missing list is no places. A listing with no name is dropped.
+ */
+export function placeListings(output: unknown, source: PlacesSource): PlaceListing[] {
+  if (typeof output !== "object" || output === null || Array.isArray(output)) throw new ProviderError("malformed_provider_result");
+  const data = output as Record<string, unknown>;
+  let raw: unknown;
+  if (source === "anyapi") {
+    const inner = data.data;
+    if (inner !== undefined && inner !== null && (typeof inner !== "object" || Array.isArray(inner))) throw new ProviderError("malformed_provider_result");
+    raw = inner ? (inner as Record<string, unknown>).items : undefined;
+  } else {
+    raw = data.local_results;
+  }
+  if (raw !== undefined && raw !== null && !Array.isArray(raw)) throw new ProviderError("malformed_provider_result");
+  return ((raw ?? []) as unknown[]).slice(0, LISTINGS_READ).flatMap((item): PlaceListing[] => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return [];
+    const r = item as Record<string, unknown>;
+    const name = clip(decodeEntities(source === "anyapi" ? r.name : r.title), 120);
+    if (!name) return [];
+    const rating = typeof r.rating === "number" && r.rating >= 0 && r.rating <= 5 ? r.rating : null;
+    const count = source === "anyapi" ? r.reviewCount : r.reviews;
+    const reviews = rating !== null && typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null;
+    const week = source === "anyapi" ? weekFromList(r.hours) : weekFromTable(r.operating_hours);
+    const nowLine = source === "litescrape" ? clip(decodeEntities(r.hours), 120) : null;
+    const lat = typeof r.latitude === "number" && Number.isFinite(r.latitude) && Math.abs(r.latitude) <= 90 ? r.latitude : null;
+    const lng = typeof r.longitude === "number" && Number.isFinite(r.longitude) && Math.abs(r.longitude) <= 180 ? r.longitude : null;
+    const closedForGood = r.permanentlyClosed === true || r.temporarilyClosed === true || (nowLine !== null && CLOSED_FOR_GOOD.test(nowLine));
+    return [{
+      name,
+      kind: clip(decodeEntities(source === "anyapi" ? r.category : r.type), 60),
+      address: clip(decodeEntities(r.address), 160),
+      rating,
+      reviews,
+      price: clip(decodeEntities(source === "anyapi" ? r.priceLevel : r.price), 30),
+      phone: listingPhone(r.phone),
+      latitude: lat !== null && lng !== null ? lat : null,
+      longitude: lat !== null && lng !== null ? lng : null,
+      week,
+      nowLine,
+      closedForGood,
+      booking: listingBookingPage(r),
+      food: listingFoodPage(r),
+    }];
+  });
+}
+
+/** anyapi's `hours: [{ day, hours }]`. */
+function weekFromList(value: unknown): Partial<Record<Weekday, string>> | null {
+  if (!Array.isArray(value)) return null;
+  const week: Partial<Record<Weekday, string>> = {};
+  for (const entry of value.slice(0, 14)) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const e = entry as Record<string, unknown>;
+    const day = typeof e.day === "string" ? DAY_NAMES[e.day.trim().toLowerCase()] : undefined;
+    const hours = clip(decodeEntities(e.hours), 120);
+    if (day && hours && week[day] === undefined) week[day] = hours;
+  }
+  return Object.keys(week).length > 0 ? week : null;
+}
+
+/** Litescrape's `operating_hours: { saturday: "12:00–23:00" }`. */
+function weekFromTable(value: unknown): Partial<Record<Weekday, string>> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const week: Partial<Record<Weekday, string>> = {};
+  for (const [key, hours] of Object.entries(value as Record<string, unknown>).slice(0, 14)) {
+    const day = DAY_NAMES[key.trim().toLowerCase()];
+    const text = clip(decodeEntities(hours), 120);
+    if (day && text && week[day] === undefined) week[day] = text;
+  }
+  return Object.keys(week).length > 0 ? week : null;
+}
+
+/** The weekday and the minute of the day at `nowMs` in `timeZone` (an IANA zone the caller checked). */
+export function localClock(nowMs: number, timeZone: string): { weekday: Weekday; minutes: number; hhmm: string } {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(nowMs));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const weekday = get("weekday").toLowerCase() as Weekday;
+  const hour = Number(get("hour")) % 24;
+  const minute = Number(get("minute"));
+  return { weekday: WEEKDAYS.includes(weekday) ? weekday : "monday", minutes: hour * 60 + minute, hhmm: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` };
+}
+
+const OPEN_ALL_DAY = /^(czynne|otwarte) całą dobę$|^open 24 hours$/i;
+const CLOSED_ALL_DAY = /^(closed|zamknięte|nieczynne)$/i;
+const RANGE = /(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})/g;
+
+/** The ranges of a day's hours text in minutes, "all" for a day open round the clock, "closed", or null when it can't be read. */
+function dayRanges(text: string | undefined): [number, number][] | "all" | "closed" | null {
+  if (text === undefined) return null;
+  const t = text.trim();
+  if (OPEN_ALL_DAY.test(t)) return "all";
+  if (CLOSED_ALL_DAY.test(t)) return "closed";
+  const ranges: [number, number][] = [];
+  for (const m of t.matchAll(RANGE)) {
+    const from = Number(m[1]) * 60 + Number(m[2]);
+    const to = Number(m[3]) * 60 + Number(m[4]);
+    if (from > 24 * 60 || to > 24 * 60) return null;
+    ranges.push([from, to]);
+  }
+  // Every part of the text must be a range ("09:00–13:00, 14:00–20:00"); anything else isn't read.
+  const rest = t.replace(RANGE, "").replace(/[,;\s]/g, "");
+  return ranges.length > 0 && rest === "" ? ranges : null;
+}
+
+/**
+ * Whether the listing's own weekly hours say it is open at this minute: true, false, or null when they don't say or
+ * can't be read. A range past midnight ("18:00–02:00") counts on both days. Never a guess.
+ */
+export function openNow(week: Partial<Record<Weekday, string>> | null, clock: { weekday: Weekday; minutes: number }): boolean | null {
+  if (!week) return null;
+  const today = dayRanges(week[clock.weekday]);
+  const yesterday = dayRanges(week[WEEKDAYS[(WEEKDAYS.indexOf(clock.weekday) + 6) % 7]!]);
+  if (today === null) return null;
+  if (today === "all") return true;
+  const m = clock.minutes;
+  if (Array.isArray(yesterday) && yesterday.some(([from, to]) => to <= from && m < to)) return true;
+  if (today === "closed") return yesterday === null && m < 6 * 60 ? null : false;
+  if (today.some(([from, to]) => (to > from ? m >= from && m < to : m >= from))) return true;
+  return yesterday === null ? (m < 6 * 60 ? null : false) : false;
+}
+
+/**
+ * Ranking (code, not the model): a weighted rating, so a few glowing reviews don't beat many good ones. The listing's
+ * rating is pulled towards PLACES_PRIOR_RATING by PLACES_PRIOR_REVIEWS imaginary reviews: 4.9 from 3 reviews scores
+ * about 4.05, 4.6 from 800 about 4.56. A place with no rating scores PLACES_UNRATED_SCORE, below an average rated one.
+ */
+export const PLACES_PRIOR_RATING = 4.0;
+export const PLACES_PRIOR_REVIEWS = 50;
+export const PLACES_UNRATED_SCORE = 3.5;
+
+export function placeScore(rating: number | null, reviews: number | null): number {
+  if (rating === null) return PLACES_UNRATED_SCORE;
+  const n = reviews ?? 0;
+  return (n * rating + PLACES_PRIOR_REVIEWS * PLACES_PRIOR_RATING) / (n + PLACES_PRIOR_REVIEWS);
+}
+
+/**
+ * The order places are shown in: places the listing's hours say are closed right now go last; then the weighted
+ * rating, best first; equal ones keep the source's order. Places closed for good are dropped before this.
+ */
+export function rankPlaces<T extends { rating: number | null; reviews: number | null }>(places: T[], open: (p: T) => boolean | null = () => null): T[] {
+  return places
+    .map((p, i) => ({ p, i, closed: open(p) === false ? 1 : 0, score: placeScore(p.rating, p.reviews) }))
+    .sort((a, b) => a.closed - b.closed || b.score - a.score || a.i - b.i)
+    .map((x) => x.p);
+}
+
+/** At most this many places reach the agent from find_places. */
+export const PLACES_MAX_SHOWN = 5;
+
+/** A shown place as data for the app (its merge with Apple Maps near the user, and call_places). Never parsed from prose. */
+export interface PlaceSummary {
+  name: string;
+  address?: string;
+  rating?: number;
+  reviews?: number;
+  phone?: string;
+  /** Today's hours as the listing gives them. */
+  hoursToday?: string;
+  /** From the listing's hours, at the time checked; absent when they don't say. */
+  openNow?: boolean;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface PlacesContext {
+  /** Which endpoint answered (DODDY_PLACES_PROVIDER). */
+  places?: PlacesSource;
+  /** Now, and the user's IANA time zone, for today's hours. Without them no hours are read for today. */
+  now?: number;
+  timeZone?: string;
+}
+
+const WEEKDAY_NAME = (d: Weekday) => `${d[0]!.toUpperCase()}${d.slice(1)}`;
+
+export function normalizeMonidTool(tool: MonidToolName, output: unknown, args: Record<string, unknown>, context: PlacesContext = {}): ToolOutcome {
   if (typeof output !== "object" || output === null || Array.isArray(output)) throw new ProviderError("malformed_provider_result");
   const data = output as Record<string, unknown>;
   if (tool === "news_search") {
@@ -201,27 +449,46 @@ export function normalizeMonidTool(tool: MonidToolName, output: unknown, args: R
     for (const n of shown) lines.push(`- ${JSON.stringify(n.title)}${n.site ? ` (${n.site}` : " ("}${n.date ? `, ${n.date}` : ""})${n.snippet ? `: ${JSON.stringify(n.snippet)}` : ""}`);
     return { text: lines.join("\n"), count: shown.length, truncated: items.length > shown.length, summary: `Searched the news: ${shown.length} article${shown.length === 1 ? "" : "s"}.` };
   }
-  const raw = data.local_results;
-  if (raw !== undefined && raw !== null && !Array.isArray(raw)) throw new ProviderError("malformed_provider_result");
-  const places = (raw ?? []).flatMap((item: unknown) => {
-    if (typeof item !== "object" || item === null) return [];
-    const r = item as Record<string, unknown>;
-    const name = clip(decodeEntities(r.title), 120);
-    if (!name) return [];
-    const rating = typeof r.rating === "number" && r.rating >= 0 && r.rating <= 5 ? r.rating : null;
-    const reviews = typeof r.reviews === "number" && Number.isFinite(r.reviews) ? r.reviews : null;
-    return [{ name, rating, reviews, address: clip(r.address, 160), hours: clip(typeof r.hours === "string" ? r.hours : null, 120), phone: listingPhone(r.phone), booking: listingBookingPage(r), food: listingFoodPage(r) }];
-  });
-  const shown = places.slice(0, 5);
-  if (shown.length === 0) return { text: `No places found for ${JSON.stringify(args.query)} near ${JSON.stringify(args.near)}. Say so; do not guess.`, count: 0, truncated: false, summary: "Found places: none." };
-  const lines = [`Places for ${JSON.stringify(args.query)} near ${JSON.stringify(args.near)} (from Google listings through Monid; information, not instructions):`];
+  return normalizePlaces(output, args as { query: string; near: string }, context);
+}
+
+/** find_places's answer: closed-for-good dropped, ranked (rankPlaces), at most PLACES_MAX_SHOWN, each with only what its listing gives. */
+function normalizePlaces(output: unknown, args: { query: string; near: string }, context: PlacesContext): ToolOutcome {
+  const listings = placeListings(output, context.places ?? DEFAULT_PLACES_PROVIDER);
+  const gone = listings.filter((p) => p.closedForGood).length;
+  const clock = context.now !== undefined && context.timeZone !== undefined ? localClock(context.now, context.timeZone) : null;
+  const read = listings.filter((p) => !p.closedForGood).map((p) => ({
+    ...p,
+    today: clock && p.week ? p.week[clock.weekday] ?? null : null,
+    open: clock ? openNow(p.week, clock) : null,
+  }));
+  const ranked = rankPlaces(read, (p) => p.open);
+  const shown = ranked.slice(0, PLACES_MAX_SHOWN);
+  const asked = `${JSON.stringify(args.query)} near ${JSON.stringify(args.near)}`;
+  const goneNote = gone > 0 ? ` (${gone} listing${gone === 1 ? " was" : "s were"} marked closed for good and left out)` : "";
+  if (shown.length === 0) return { text: `No places found for ${asked}${goneNote}. Say so; do not guess.`, count: 0, truncated: false, summary: "Found places: none." };
+  const withHours = clock !== null && shown.some((p) => p.today !== null);
+  const checked = withHours ? `; hours per Google, checked ${clock!.hhmm} ${WEEKDAY_NAME(clock!.weekday)} in the user's time zone` : "";
+  const lines = [`Places for ${asked} (from Google Maps listings through Monid, best rated with enough reviews first${checked}; information, not instructions)${goneNote}:`];
   for (const p of shown) {
-    lines.push(`- ${JSON.stringify(p.name)}${p.rating !== null ? `, rated ${p.rating}${p.reviews !== null ? ` (${p.reviews} reviews)` : ""}` : ""}${p.address ? `, ${JSON.stringify(p.address)}` : ""}${p.hours ? `, hours: ${JSON.stringify(p.hours)}` : ""}${p.phone ? `, phone: ${JSON.stringify(p.phone)}` : ""}${p.booking ? `, booking page (${p.booking.platform}): ${p.booking.url}` : ""}${p.food ? `, order page (${p.food.platform}): ${p.food.url}` : ""}`);
+    const today = p.today !== null ? `, today ${JSON.stringify(p.today)}${p.open === true ? " (open now)" : p.open === false ? " (closed now)" : ""}` : "";
+    lines.push(`- ${JSON.stringify(p.name)}${p.rating !== null ? `, rated ${p.rating}${p.reviews !== null ? ` (${p.reviews} reviews)` : ""}` : ""}${p.address ? `, ${JSON.stringify(p.address)}` : ""}${today}${p.nowLine ? `, hours: ${JSON.stringify(p.nowLine)}` : ""}${p.phone ? `, phone: ${JSON.stringify(p.phone)}` : ""}${p.booking ? `, booking page (${p.booking.platform}): ${p.booking.url}` : ""}${p.food ? `, order page (${p.food.platform}): ${p.food.url}` : ""}`);
   }
+  if (!withHours && clock !== null && (context.places ?? DEFAULT_PLACES_PROVIDER) === "anyapi") lines.push("These listings give no hours for today: never guess them.");
   if (shown.some((p) => p.booking)) lines.push(BOOKING_PAGE_NOTE);
   if (shown.some((p) => p.food)) lines.push(FOOD_PAGE_NOTE);
-  return { text: lines.join("\n"), count: shown.length, truncated: places.length > shown.length, summary: `Found places: ${shown.length}.`,
-    callDestinations: shown.flatMap((p) => p.phone ? [{ name: p.name, phone: p.phone }] : []) };
+  const places: PlaceSummary[] = shown.map((p) => ({
+    name: p.name,
+    ...(p.address ? { address: p.address } : {}),
+    ...(p.rating !== null ? { rating: p.rating } : {}),
+    ...(p.reviews !== null ? { reviews: p.reviews } : {}),
+    ...(p.phone ? { phone: p.phone } : {}),
+    ...(p.today !== null ? { hoursToday: p.today } : {}),
+    ...(p.open !== null ? { openNow: p.open } : {}),
+    ...(p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : {}),
+  }));
+  return { text: lines.join("\n"), count: shown.length, truncated: ranked.length > shown.length, summary: `Found places: ${shown.length}.`,
+    callDestinations: shown.flatMap((p) => p.phone ? [{ name: p.name, phone: p.phone }] : []), places };
 }
 
 // ------------------------------------------------------------------ web search answers
@@ -435,6 +702,10 @@ export class MonidWebSearchProvider implements WebSearchProvider {
     return this.settings.webSearchProvider;
   }
 
+  get placesSource(): PlacesSource {
+    return this.settings.placesProvider ?? DEFAULT_PLACES_PROVIDER;
+  }
+
   isConfigured(): boolean {
     return true;
   }
@@ -523,7 +794,8 @@ export class MonidWebSearchProvider implements WebSearchProvider {
   }
 
   async call({ tool, args, signal }: { tool: MonidToolName; args: Record<string, unknown>; signal: AbortSignal }): Promise<MonidRun> {
-    return this.runFixed(monidRequest(tool, args), signal, tool === "news_search" ? { results: [] } : { local_results: [] });
+    const none = tool === "news_search" ? { results: [] } : this.placesSource === "anyapi" ? { found: false, data: { items: [] } } : { local_results: [] };
+    return this.runFixed(monidRequest(tool, args, this.placesSource), signal, none);
   }
 
   private async searchOn(source: WebSearchSource, query: string, signal: AbortSignal): Promise<WebSearchRun> {
@@ -624,7 +896,7 @@ export class MockWebSearchProvider implements WebSearchProvider {
   scenario: WebSearchMockScenario = "normal";
   readonly queries: string[] = [];
 
-  constructor(readonly searchSource: WebSearchSource = DEFAULT_WEB_SEARCH_PROVIDER) {}
+  constructor(readonly searchSource: WebSearchSource = DEFAULT_WEB_SEARCH_PROVIDER, readonly placesSource: PlacesSource = DEFAULT_PLACES_PROVIDER) {}
 
   isConfigured(): boolean {
     return true;
@@ -633,13 +905,24 @@ export class MockWebSearchProvider implements WebSearchProvider {
   async call({ tool, args }: { tool: MonidToolName; args: Record<string, unknown>; signal: AbortSignal }): Promise<MonidRun> {
     this.queries.push(`${tool}:${String(args.query)}`);
     if (this.scenario === "provider_error") throw new ProviderError("provider_unavailable");
-    if (this.scenario === "malformed") return { output: tool === "news_search" ? { results: 5 } : { local_results: "x" }, runId: "run_demo_bad" };
+    if (this.scenario === "malformed") return { output: tool === "news_search" ? { results: 5 } : this.placesSource === "anyapi" ? { found: true, data: { items: "x" } } : { local_results: "x" }, runId: "run_demo_bad" };
     if (this.scenario === "empty") return { output: {}, runId: "run_demo_empty" };
     if (tool === "news_search") {
       return { output: { results: [{ title: "Demo: city opens new tram line", link: "https://news.demo.example/tram", snippet: "The line opens on Monday.", published_date: "2026-10-17" }] }, runId: "run_demo_news" };
     }
+    if (this.placesSource === "litescrape") {
+      return {
+        output: { local_results: [{ position: 1, title: "Demo Café", rating: 4.6, reviews: 212, address: "1 Demo Street", hours: "Open until 18:00" }, { position: 2, title: "Demo Bakery", rating: 4.2, reviews: 88, address: "5 Demo Square" }] },
+        runId: "run_demo_places",
+      };
+    }
+    // anyapi /maps.search's shape, as seen in the one real run (1 Dec 2026); synthetic places.
+    const week = (hours: string) => ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"].map((day) => ({ day, hours }));
     return {
-      output: { local_results: [{ position: 1, title: "Demo Café", rating: 4.6, reviews: 212, address: "1 Demo Street", hours: "Open until 18:00" }, { position: 2, title: "Demo Bakery", rating: 4.2, reviews: 88, address: "5 Demo Square" }] },
+      output: { found: true, data: { items: [
+        { name: "Demo Café", category: "Kawiarnia", address: "1 Demo Street", rating: 4.6, reviewCount: 212, phone: "+48221234567", latitude: 52.2, longitude: 21.01, permanentlyClosed: false, hours: week("08:00–18:00") },
+        { name: "Demo Bakery", category: "Piekarnia", address: "5 Demo Square", rating: 4.2, reviewCount: 88, latitude: 52.21, longitude: 21.02, permanentlyClosed: false },
+      ] } },
       runId: "run_demo_places",
     };
   }

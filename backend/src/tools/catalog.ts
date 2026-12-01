@@ -215,6 +215,8 @@ export interface ConfirmationPreview {
 export interface ToolOutcome {
   /** Structured listing data for the app's scoped call authorization; never parsed from generated prose. */
   callDestinations?: { name: string; phone: string }[];
+  /** find_places only: the shown places as data for the app's merge with Apple Maps near the user (PlaceSummary). */
+  places?: { name: string; address?: string; rating?: number; reviews?: number; phone?: string; hoursToday?: string; openNow?: boolean; latitude?: number; longitude?: number }[];
   text: string;
   count: number;
   truncated: boolean;

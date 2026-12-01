@@ -229,8 +229,8 @@ public enum DataFlow {
                     : "Only when CEIDG is switched on on the server; otherwise it answers that it isn't, and nothing is asked."),
             DataFlowRow(
                 id: "placeSearch", destination: "Apple Maps (place search and travel time)",
-                what: "The words you type to find a place, and roughly where you are if Doddy already knows. For a leave reminder: where your iPhone is and the place you're going. For My shops: the shops' chain names and roughly where you are. For Food: the dish and the delivery address you type.",
-                when: "Only when you search for a place for a reminder, ask when to leave, look for your shops in Cheapest this week, or search for food in Food.", isActive: true,
+                what: "The words you type to find a place, and roughly where you are if Doddy already knows. For a leave reminder: where your iPhone is and the place you're going. For My shops: the shops' chain names and roughly where you are. For Food: the dish and the delivery address you type. When you ask Doddy by voice for places near you: what you're looking for, and an area about 3 km wide around where you are, its centre rounded to about a kilometre; the exact distances are worked out on this iPhone and never sent to Doddy's server.",
+                when: "Only when you search for a place for a reminder, ask when to leave, look for your shops in Cheapest this week, search for food in Food, or ask Doddy for places near you.", isActive: true,
                 note: "Doddy keeps only the place you pick, and only on this iPhone. iOS watches a reminder's place itself; Doddy doesn't follow where you go."),
             // Decision 2026-11-14-approximate-location-by-voice: `where_am_i`, read once when asked; Pause all stops it.
             DataFlowRow(

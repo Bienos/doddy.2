@@ -3,7 +3,7 @@ import type { InviteLimits } from "./deviceSession.js";
 import { CdpKeyError, type CdpSettings, loadCdpKeys } from "./payments/coinbase.js";
 import { NETWORK_IDS, NETWORKS, type NetworkId, parseUsdc } from "./payments/x402.js";
 import { TOOLKIT_IDS, type ToolkitId } from "./tools/catalog.js";
-import { DEFAULT_WEB_SEARCH_PROVIDER, MONID_DEFAULT_BASE_URL, WEB_SEARCH_PROVIDERS, type WebSearchSource } from "./tools/websearch.js";
+import { DEFAULT_PLACES_PROVIDER, DEFAULT_WEB_SEARCH_PROVIDER, MONID_DEFAULT_BASE_URL, PLACES_PROVIDERS, type PlacesSource, WEB_SEARCH_PROVIDERS, type WebSearchSource } from "./tools/websearch.js";
 import { DUFFEL_DEFAULT_URL } from "./flights/duffel.js";
 import { KIWI_DEFAULT_URL } from "./flights/kiwi.js";
 import { SigningKeys } from "./signingKeys.js";
@@ -88,6 +88,8 @@ export interface MonidSettings {
   baseUrl: string;
   /** Which fixed endpoint web search asks (DODDY_WEB_SEARCH_PROVIDER, decision 2026-11-14-web-search-exa). */
   webSearchProvider: WebSearchSource;
+  /** Which fixed endpoint find_places and plan_evening ask (DODDY_PLACES_PROVIDER, 1 Dec 2026): anyapi by default. */
+  placesProvider?: PlacesSource;
 }
 
 /**
@@ -394,6 +396,8 @@ const EnvSchema = z.object({
   MONID_BASE_URL: z.string().default(MONID_DEFAULT_BASE_URL),
   /** exa (default) or search1api: a switch back without a code change (decision 2026-11-14-web-search-exa). */
   DODDY_WEB_SEARCH_PROVIDER: z.enum(WEB_SEARCH_PROVIDERS).default(DEFAULT_WEB_SEARCH_PROVIDER),
+  /** anyapi (Google Maps, default since 1 Dec 2026) or litescrape (the old alpha listings): a switch back without a code change. */
+  DODDY_PLACES_PROVIDER: z.enum(PLACES_PROVIDERS).default(DEFAULT_PLACES_PROVIDER),
   /** Flights (decision 2026-11-11-flights-kiwi-search-duffel-booking). Each is off until the owner sets it. */
   FLIGHT_SEARCH_ENABLED: z.enum(["0", "1"]).default("0"),
   KIWI_MCP_URL: z.string().default(KIWI_DEFAULT_URL),
@@ -670,7 +674,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     if (base && (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash)) {
       problems.push("MONID_BASE_URL must be an https origin without a path");
     }
-    if (base) monid = { apiKey: monidKey, baseUrl: base.origin, webSearchProvider: e.DODDY_WEB_SEARCH_PROVIDER };
+    if (base) monid = { apiKey: monidKey, baseUrl: base.origin, webSearchProvider: e.DODDY_WEB_SEARCH_PROVIDER, placesProvider: e.DODDY_PLACES_PROVIDER };
   }
 
   // Flights (decision 2026-11-11-flights-kiwi-search-duffel-booking). Live mode only; each part off by default.

@@ -351,6 +351,9 @@ final class VoiceSessionController {
     /// (`AskFirst.need(for:in:)`). A new value for every conversation: reset where one starts and where it ends.
     private var outsideContent = OutsideContentSession()
     private var requestedWork = RequestedWorkSession()
+    /// The district and town where_am_i named in this conversation (names only, never a position), so a find_places
+    /// for that area is searched near the user too (`NearbyPlaces.isNearUser`). In memory, cleared when the conversation ends.
+    private var whereAmIArea: AreaNames?
     /// The searches of Contacts this conversation made for a text, email or BLIK draft, before any
     /// card: at most `ContactSearchBudget.perConversation` (ADR-717).
     private var contactSearches = ContactSearchBudget()
@@ -757,6 +760,7 @@ final class VoiceSessionController {
         declinedPermissions = []
         outsideContent = OutsideContentSession()
         requestedWork = RequestedWorkSession()
+        whereAmIArea = nil
         contactSearches = ContactSearchBudget()
         callsAsReceived = [:]
         presentationReady = nil
@@ -1512,6 +1516,7 @@ final class VoiceSessionController {
         parkingCard = nil
         outsideContent = OutsideContentSession()
         requestedWork = RequestedWorkSession()
+        whereAmIArea = nil
         connectionNeeded = nil
         // A call held for the permission sheet goes with its conversation (ADR-566).
         permissionRequest = nil
@@ -4597,6 +4602,9 @@ final class VoiceSessionController {
                 propose(
                     .cloud(toolCallID: toolCallID, call: cloud, preview: prepared.preview, approvalID: prepared.approvalId, mode: prepared.mode),
                     toolCallID: toolCallID)
+            } else if AskFirst.need(for: .cloudTool(cloud)) == .runsNow, let nearby = NearbyPlaces.request(cloud),
+                      NearbyPlaces.isNearUser(near: nearby.near, area: whereAmIArea) {
+                await findPlacesNearby(cloud, query: nearby.query, near: nearby.near, client: client, toolCallID: toolCallID, lookupAttempt: lookupAttempt)
             } else if AskFirst.need(for: .cloudTool(cloud)) == .runsNow {
                 // ADR-575, and since 11 Nov 2026 every read through Doddy's server (decision
                 // 2026-11-11-asked-for-runs-at-once): the user asked, so it runs at once. The server's
@@ -4621,6 +4629,78 @@ final class VoiceSessionController {
             }
         } catch {
             await reply(toolCallID, await cloudFailureReply(error, tool: cloud.name), isError: true)
+        }
+    }
+
+    /// find_places near the user (1 Dec 2026, `NearbyPlaces`): Doddy's server asks Google Maps (unless the agent passed
+    /// only "near me") while this iPhone reads one position and asks Apple Maps around it; DoddyCore merges and ranks
+    /// them. The position is used here only: Apple gets an area around it rounded to about 1 km, the agent hears
+    /// distances, and nothing with a position goes to the server, a log or a note. Either side failing leaves the other,
+    /// said honestly; call_places gets only the shown places' numbers.
+    private func findPlacesNearby(_ cloud: CloudToolCall, query: String, near: String, client: any OnlineAccountsClient,
+                                  toolCallID: String, lookupAttempt: Int) async {
+        let location = PlaceLocation.shared
+        let askServer = !NearbyPlaces.isHerePhrase(near)
+        async let server = Self.runNow(cloud, client: client, if: askServer)
+        var fix: LocationFix?
+        if WhereAmI.step(for: await location.readiness()) == .read {
+            let fresh = await location.approximateFix(timeout: WhereAmI.fixTimeout)
+            fix = WhereAmI.best(fresh: fresh, lastKnown: location.lastKnownFix(), now: Date())
+        }
+        var apple: [AppleMapsPlace]?
+        if let fix { apple = try? await location.nearbyPlaces(query, around: fix) }
+        var google: RunResult?
+        var serverError: OnlineAccountsError?
+        switch await server {
+        case .success(let result)?: google = result
+        case .failure(let error)?: serverError = error
+        case nil: break
+        }
+        guard isCurrent(toolCallID) else { return dropStale(toolCallID) }
+        guard let fix else {
+            // No position: the server's answer alone (it searched the area by name), or ask which town.
+            if let google {
+                if isLive, startAttempt == lookupAttempt, google.mode == .live {
+                    requestedWork.foundDestinations((google.callDestinations ?? []).map { CallTaskPlace(name: $0.name, phone: $0.phone) })
+                }
+                await reply(toolCallID, VoiceToolReply.cloudResult(google) + NearbyPlaces.serverOnlyNote("no position from this iPhone just now"))
+            } else if let serverError {
+                await reply(toolCallID, await cloudFailureReply(serverError, tool: cloud.name), isError: true)
+            } else {
+                await reply(toolCallID, VoiceToolReply.nearbyNoLocation)
+            }
+            return
+        }
+        if apple == nil, google == nil, let serverError {
+            await reply(toolCallID, await cloudFailureReply(serverError, tool: cloud.name), isError: true)
+            return
+        }
+        let missing: NearbyPlaces.Missing?
+        if apple == nil {
+            missing = .apple
+        } else if google == nil {
+            missing = .google(askServer ? "Doddy's server didn't answer" : "only Apple Maps was asked for a search near the user")
+        } else {
+            missing = nil
+        }
+        let places = NearbyPlaces.merge(google: google?.places ?? [], apple: apple ?? [], here: (latitude: fix.latitude, longitude: fix.longitude))
+        if isLive, startAttempt == lookupAttempt, google == nil || google?.mode == .live {
+            requestedWork.foundDestinations(NearbyPlaces.callDestinations(places))
+        }
+        var text = NearbyPlaces.reply(query: query, places: places, missing: missing, accuracyMeters: fix.accuracyMeters)
+        if google?.mode == .mock { text = "DEMO DATA from a test server for Google's part. Tell the user it is demo data. " + text }
+        await reply(toolCallID, text)
+    }
+
+    /// The server's single-use approval for exactly these words, used straight away (a read that runs at once); nil
+    /// when the server isn't asked.
+    private static func runNow(_ cloud: CloudToolCall, client: any OnlineAccountsClient, if ask: Bool) async -> Result<RunResult, OnlineAccountsError>? {
+        guard ask else { return nil }
+        do throws(OnlineAccountsError) {
+            let prepared = try await client.prepare(cloud)
+            return .success(try await client.run(cloud, timeZone: TimeZone.current.identifier, approvalId: prepared.approvalId))
+        } catch {
+            return .failure(error)
         }
     }
 
@@ -5002,6 +5082,7 @@ final class VoiceSessionController {
         }
         let area = WhereAmI.area(of: fix)
         let names = await location.areaNames(latitude: area.latitude, longitude: area.longitude, timeout: WhereAmI.geocodeTimeout)
+        if let names, isCurrent(toolCallID) { whereAmIArea = names }
         await reply(toolCallID, VoiceToolReply.whereAmI(area, names: names, now: Date()))
     }
 
