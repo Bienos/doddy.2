@@ -230,6 +230,10 @@ public enum ToolCatalog {
         .init(VoiceToolName.makeSomething, .handoff, .runsNow),
         // This week's leaflets, read on Doddy's server (SHOPPING.md): public data, nothing changes. At once since 11 Nov 2026.
         .init(VoiceToolName.findDeals, .lookup, .runsNow),
+        // A fare watch on Doddy's server (owner, 1 Dec 2026): Kiwi.com searched twice a day, nothing booked. At once,
+        // like a follow with an alert; stopped in one step.
+        .init(VoiceToolName.watchFares, .localChange, .runsNow),
+        .init(VoiceToolName.unwatchFares, .localChange, .runsNow),
         // Paying for one web page (ADR-734 to 736; off by default, not on the live agent). The agent only
         // names the page; Doddy's server's own terms are on the payment card, and only a tap (plus the typed
         // amount from the threshold) and a fresh Face ID start it. Counted as a handoff because it hands one

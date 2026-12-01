@@ -452,6 +452,11 @@ public struct ActivityRequest: Equatable, Sendable {
             return ActivityRequest(app: .web, title: "Delete a task", detail: about.map { "“\($0)”" }, logDetail: nil, isLookup: false)
         case .unfollowNews(let name):
             return ActivityRequest(app: .news, title: "Stop following", detail: "“\(name)”", isLookup: false)
+        case .watchFares(let ask):
+            // The 30-day log keeps that a fare was watched, not where to.
+            return ActivityRequest(app: .web, title: "Watch fares", detail: ask.summary, logDetail: nil, isLookup: false)
+        case .unwatchFares(let to, _):
+            return ActivityRequest(app: .web, title: "Stop watching fares", detail: "“\(to)”", logDetail: nil, isLookup: false)
         case .openScreen:
             // Navigation only: nothing to keep in What Doddy did.
             return nil

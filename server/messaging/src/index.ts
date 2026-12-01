@@ -3,6 +3,7 @@ import { dealWatchContextFor } from "./deals/dealWatches.js";
 import { JakdojadePartnerClient } from "./integrations/jakdojade.js";
 import { loadConfig } from "./config.js";
 import { createPool, migrateOrExit } from "./db.js";
+import { fareWatchContext } from "./fares/fareWatches.js";
 import { createAccountVerifier } from "./doddyAccount.js";
 import { providersFrom, scheduledCallsFrom } from "./providers/index.js";
 import { callsAvailable } from "./routes/twilioVoice.js";
@@ -54,6 +55,7 @@ app.log.info({
   morningCalls: config.morningCalls.enabled ? { maxPerServer: config.morningCalls.maxPerServer } : false,
   leafletCatalog: config.dealsSettings.enabled && !!config.dealsSettings.catalog?.enabled,
   dealWatches: config.dealWatchSettings.enabled && config.dealsSettings.enabled && !!config.dealsSettings.catalog?.enabled && !!providers.cipher,
+  fareWatches: config.fareWatchSettings.enabled && !!providers.cipher,
   deliveries: config.uberDirect ? config.uberDirect.mode : false,
   ceidg: !!providers.ceidg,
   jakdojade: !!config.jakdojade,
@@ -74,9 +76,10 @@ if (config.runWorkerInWeb) {
   const radarCtx = radarContext(db, config.radarAlertsEnabled, providers.news, providers.push, providers.cipher, config.quietHours);
   const dealWatchCtx = dealWatchContextFor({ db, ...providers, quietHours: config.quietHours }, log);
   const catalogCtx = catalogContext(db, providers.deals, dealWatchCtx);
+  const fareWatchCtx = fareWatchContext(db, { settings: config.fareWatchSettings, cipher: providers.cipher, push: providers.push, quietHours: config.quietHours, log });
   workerDone = runWorkerLoop(db, {
     ...providers, taskCalls: taskCtx, errands: errandCtx, studio: studioCtx, watches: watchCtx, fileWatches: fileWatchCtx, radar: radarCtx,
-    catalog: catalogCtx, dealWatches: dealWatchCtx,
+    catalog: catalogCtx, dealWatches: dealWatchCtx, fareWatches: fareWatchCtx?.enabled ? fareWatchCtx : undefined,
     scheduledCalls: scheduledCallsFrom(config, providers), morningCalls: config.morningCalls,
   }, () => stopping);
 }

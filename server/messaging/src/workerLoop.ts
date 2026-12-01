@@ -31,6 +31,7 @@ import { warsawDay } from "./deals/chains/common.js";
 import { ADAPTERS, type DealsDeps } from "./deals/service.js";
 import { checkDealWatches, tellDealWatches, tidyDealWatches, type DealWatchContext } from "./deals/dealWatches.js";
 import type { ReadChain } from "./deals/types.js";
+import { checkFareWatches, tidyFareWatches, type FareWatchContext } from "./fares/fareWatches.js";
 
 import { log } from "./log.js";
 
@@ -60,6 +61,8 @@ export interface WorkerDeps {
   catalog?: CatalogContext;
   /** Deal watches (decision 2026-11-13-leaflet-results-and-deal-watches): told and tidied in the catalog's loop. */
   dealWatches?: DealWatchContext;
+  /** Fare watches (owner, 1 Dec 2026): Kiwi.com searched on each watch's schedule; only with FARE_WATCHES_ENABLED=1. */
+  fareWatches?: FareWatchContext;
   /** Calling codes a text may go to, checked again when it is sent (ADR-704); how long call-back routes last. */
   limits?: Pick<AbuseLimits, "allowedCountryCodes"> & Partial<Pick<AbuseLimits, "callbackRouteDays">>;
   /** Deletes Doddy's records at Twilio, deleteAfterMinutes after they are final (ADR-753): the main account's... */
@@ -96,6 +99,7 @@ export async function runWorkerLoop(db: Db, deps: WorkerDeps, shouldStop: () => 
   if (deps.fileWatches) loops.push(fileWatchLoop(deps.fileWatches, shouldStop));
   if (deps.radar) loops.push(radarLoop(deps.radar, shouldStop));
   if (deps.catalog) loops.push(catalogLoop(deps.catalog, deps.dealWatches, shouldStop));
+  if (deps.fareWatches) loops.push(fareWatchLoop(deps.fareWatches, shouldStop));
   await Promise.all(loops);
 }
 
@@ -122,6 +126,23 @@ async function catalogLoop(ctx: CatalogContext, dealWatches: DealWatchContext | 
       } catch (err) {
         log("deal watch pass failed", { error: err instanceof Error ? err.name : "unknown" });
       }
+    }
+    await pause(5 * 60_000, shouldStop);
+  }
+}
+
+/**
+ * Fare watches (owner, 1 Dec 2026): every few minutes, checks the watches that are due (each every
+ * FARE_WATCHES_CHECK_HOURS), tells about deals that wait (quiet hours hold them), and deletes ended watches. Its own loop,
+ * so a slow Kiwi.com answer never holds back pushes. Logs counts only.
+ */
+async function fareWatchLoop(ctx: FareWatchContext, shouldStop: () => boolean) {
+  while (!shouldStop()) {
+    try {
+      const counts = { ...(await checkFareWatches(ctx, shouldStop)), ...(await tidyFareWatches(ctx)) };
+      if (Object.keys(counts).length) log("fare watch passes", counts);
+    } catch (err) {
+      log("fare watch pass failed", { error: err instanceof Error ? err.name : "unknown" });
     }
     await pause(5 * 60_000, shouldStop);
   }

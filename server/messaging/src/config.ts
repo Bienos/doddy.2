@@ -7,6 +7,7 @@ import type { NewsSummarySettings } from "./news/summary.js";
 import { DEFAULT_NEW_ACCOUNT_HOURS, DEFAULT_NEW_ACCOUNT_POOL } from "./serverUsage.js";
 import { parseAffiliateRules, type AffiliateRule } from "./shopping/affiliate.js";
 import { parseSearchShops, type SearchShop } from "./deals/further.js";
+import { KIWI_DEFAULT_URL } from "./fares/kiwi.js";
 import { z } from "zod";
 import { MAX_KEY_VERSION } from "./crypto.js";
 import { deployedBecause } from "./deployment.js";
@@ -315,6 +316,18 @@ const schema = z.object({
   DEAL_WATCHES_PUSHES_PER_DAY: z.coerce.number().int().min(0).max(20).default(3),
   // How long a watch lasts; it is deleted, with what it found, when it ends.
   DEAL_WATCHES_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  // Fare watches (owner, 1 Dec 2026: "znajdź mi tanie loty"): the worker searches Kiwi.com's public MCP server (one fixed
+  // tool, search-flight, src/fares/kiwi.ts) for each watch every FARE_WATCHES_CHECK_HOURS, keeps each cheapest price and
+  // tells the user only about a clear deal. "0" (the default) answers 503 fare_watches_disabled and checks nothing; "1"
+  // also needs MEMORY_ENCRYPTION_KEY. Nothing is ever booked.
+  FARE_WATCHES_ENABLED: z.enum(["0", "1"]).default("0"),
+  FARE_WATCHES_MAX_PER_ACCOUNT: z.coerce.number().int().min(1).max(20).default(5),
+  FARE_WATCHES_MAX_PER_SERVER: z.coerce.number().int().min(1).max(100_000).default(2000),
+  // Hours between two checks of one watch: 12 is twice a day. Never more often than every 6 hours.
+  FARE_WATCHES_CHECK_HOURS: z.coerce.number().int().min(6).max(48).default(12),
+  // Messages from fare watches per account in any 24 hours; past it, deals wait in the app.
+  FARE_WATCHES_PUSHES_PER_DAY: z.coerce.number().int().min(0).max(10).default(2),
+  FARE_WATCHES_KIWI_URL: z.string().url().refine((u) => u.startsWith("https://"), "FARE_WATCHES_KIWI_URL must be https").default(KIWI_DEFAULT_URL),
   DEALS_SCREEN_PAGES: z.coerce.number().int().min(0).max(200).default(120),
   DEALS_DAILY_PER_ACCOUNT: z.coerce.number().int().min(1).max(1000).default(30),
   DEALS_DAILY_PER_SERVER: z.coerce.number().int().min(1).max(100000).default(1000),
@@ -463,6 +476,16 @@ export interface DealWatchSettings { enabled: boolean; maxPerAccount: number; ma
 /** Settings for an injected deal-watch context without its own (tests): on, 10 an account, 3 pushes a day, 60 days. */
 export const DEFAULT_DEAL_WATCH_SETTINGS: DealWatchSettings = { enabled: true, maxPerAccount: 10, maxPerServer: 5000, pushesPerDay: 3, days: 60 };
 
+/** Fare watches (owner, 1 Dec 2026): `enabled` is the env switch only; the cipher is checked where wired. */
+export interface FareWatchSettings {
+  enabled: boolean; maxPerAccount: number; maxPerServer: number; checkHours: number; pushesPerDay: number; kiwiUrl: string;
+}
+
+/** Settings for an injected fare-watch context without its own (tests): on, 5 an account, twice a day, 2 messages a day. */
+export const DEFAULT_FARE_WATCH_SETTINGS: FareWatchSettings = {
+  enabled: true, maxPerAccount: 5, maxPerServer: 2000, checkHours: 12, pushesPerDay: 2, kiwiUrl: KIWI_DEFAULT_URL,
+};
+
 /** Messages switches and caps (ADR-586). `enabled` is the env switch only; the key is checked where wired. */
 export interface AssistantSettings {
   enabled: boolean; model: string; effort: "low" | "medium" | "high"; dailyPerAccount: number; dailyPerServer: number;
@@ -562,6 +585,8 @@ export interface Config {
   watchSettings: WatchSettings;
   /** Deal watches against the leaflet catalog (DEAL_WATCHES_ENABLED, off by default). */
   dealWatchSettings: DealWatchSettings;
+  /** Fare watches on Kiwi.com (FARE_WATCHES_ENABLED, off by default). */
+  fareWatchSettings: FareWatchSettings;
   /** On my radar alerts (RADAR_ALERTS_ENABLED, off by default): routes store alerts and the worker checks them. */
   radarAlertsEnabled: boolean;
   /** Morning calls (MORNING_CALLS_ENABLED, off by default; decision 2026-11-14-morning-call). */
@@ -744,6 +769,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dealWatchSettings: {
       enabled: e.DEAL_WATCHES_ENABLED === "1", maxPerAccount: e.DEAL_WATCHES_MAX_PER_ACCOUNT, maxPerServer: e.DEAL_WATCHES_MAX_PER_SERVER,
       pushesPerDay: e.DEAL_WATCHES_PUSHES_PER_DAY, days: e.DEAL_WATCHES_DAYS,
+    },
+    fareWatchSettings: {
+      enabled: e.FARE_WATCHES_ENABLED === "1", maxPerAccount: e.FARE_WATCHES_MAX_PER_ACCOUNT, maxPerServer: e.FARE_WATCHES_MAX_PER_SERVER,
+      checkHours: e.FARE_WATCHES_CHECK_HOURS, pushesPerDay: e.FARE_WATCHES_PUSHES_PER_DAY, kiwiUrl: e.FARE_WATCHES_KIWI_URL,
     },
     dealsSearchShops: e.DEALS_SEARCH_SHOPS,
     ceidg: e.CEIDG_API_TOKEN ? { token: e.CEIDG_API_TOKEN, baseUrl: e.CEIDG_API_BASE } : undefined,

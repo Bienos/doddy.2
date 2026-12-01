@@ -92,7 +92,10 @@ RUNS_NOW_SMALL_ACTIONS = {"start_stopwatch", "stop_stopwatch", "start_focus", "s
                           # Following less is undone by following again (decision 2026-11-27-voice-first-doddy).
                           "unfollow_news",
                           # Pausing and resuming those clocks is undone by the opposite (same decision).
-                          "pause_resume"}
+                          "pause_resume",
+                          # A fare watch on Doddy's own server (owner, 1 Dec 2026): it books nothing and unwatch_fares
+                          # stops it in one step, like follow_news with an alert.
+                          "watch_fares", "unwatch_fares"}
 # Reads through Doddy's server (an inbox, a calendar, a page, Claude writing something): the server still makes
 # a single-use approval for exactly the call, and the app uses it straight away.
 RUNS_NOW_SERVER_READS = {"check_email", "read_email", "find_drive_file", "search_notion", "read_notion_page", "check_outlook_email",

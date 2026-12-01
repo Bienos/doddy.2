@@ -180,6 +180,8 @@ export function providersFrom(config: Config) {
     watches,
     // Deal watches (decision 2026-11-13-leaflet-results-and-deal-watches): checked against the leaflet catalog, in code.
     dealWatches: { settings: config.dealWatchSettings },
+    // Fare watches (owner, 1 Dec 2026): Kiwi.com searched by the worker on a schedule; nothing booked.
+    fareWatches: { settings: config.fareWatchSettings },
     // Uber Direct (decision 2026-11-12-uber-direct-deliveries): only when enabled and configured.
     deliveries: config.uberDirect
       ? { provider: new UberDirectClient(config.uberDirect), mode: config.uberDirect.mode, limits: config.uberDirect.limits }

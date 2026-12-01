@@ -191,6 +191,9 @@ public enum AskFirst {
         VoiceToolName.unfollowNews,
         // Taking away the standing permission for morning calls (decision 2026-11-14-morning-call): it only stops calls.
         VoiceToolName.stopMorningCalls,
+        // A fare watch (owner, 1 Dec 2026): Doddy's own watch on his server, like a radar alert; it books nothing, and
+        // unwatch_fares stops it in one step (and is itself a stop).
+        VoiceToolName.watchFares, VoiceToolName.unwatchFares,
     ]
 
     /// True for a tool that never shows a card and never waits: the public lookups, the looks and the small actions
@@ -245,6 +248,9 @@ public enum AskFirst {
         // Doddy's own timers, lists and follows: started, ticked or added at once; each is undone in one step.
         case .startStopwatch, .stopStopwatch, .startFocus, .stopFocus, .startWindDown, .stopWindDown, .pauseResume,
              .addToList, .checkOff, .followNews, .unfollowNews, .openTrainingPlan, .noteCapabilityGap:
+            return .runsNow
+        // A fare watch (owner, 1 Dec 2026): made and stopped at once, like a follow with an alert. Nothing is booked.
+        case .watchFares, .unwatchFares:
             return .runsNow
         // Doddy's own things by voice (decision 2026-11-27-voice-first-doddy; owner, 27 Nov 2026): the app finds exactly
         // one note, list, task or Studio job and changes or stops it at once, with Undo where there is one; Doddy says

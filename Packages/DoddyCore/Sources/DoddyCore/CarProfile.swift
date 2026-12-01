@@ -32,6 +32,10 @@ public enum CarProfile {
             // A guide (ADR-692): spoken aloud and shown on a card; nothing changes and nothing leaves
             // the iPhone. Its buttons open a page or dial a number only on the person's own tap.
             return .run
+        case .watchFares, .unwatchFares:
+            // A fare watch is made or stopped by voice alone (owner, 1 Dec 2026): nothing shows on the screen, nothing is
+            // booked, and the answer is spoken.
+            return .run
         case .checkErrands, .findDeals:
             // Reading what a task found, and this week's leaflets (SHOPPING.md), change nothing: the
             // ask is answered by voice like any other look-up.

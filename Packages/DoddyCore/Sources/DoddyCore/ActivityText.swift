@@ -145,6 +145,8 @@ public enum ActivityText {
         "Resume focus timer": "Wznów skupienie",
         "Stop a task": "Zatrzymaj zadanie",
         "Stop following": "Przestań obserwować",
+        "Watch fares": "Pilnuj cen lotów",
+        "Stop watching fares": "Przestań pilnować cen lotów",
         "Change a setting": "Zmień ustawienie",
         "Start stopwatch": "Włącz stoper",
         "Stop stopwatch": "Zatrzymaj stoper",

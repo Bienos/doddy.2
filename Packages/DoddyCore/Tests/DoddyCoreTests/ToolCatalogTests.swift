@@ -89,6 +89,8 @@ final class ToolCatalogTests: XCTestCase {
             // The next batch: untick all has Undo on the list; pausing a clock is undone by resuming it.
             "untick_all", "pause_resume", "pin_note", "snooze_note_reminder",
             "open_screen", "change_setting",
+            // A fare watch on Doddy's own server (owner, 1 Dec 2026): books nothing, stopped in one step.
+            "watch_fares", "unwatch_fares",
             VoiceToolName.startTranslator, VoiceToolName.stopTranslator, VoiceToolName.textMe,
             "save_memory", "create_reminder", "add_ingredients", "open_map", "open_camera", "open_food_app", "open_shop", "lost_wallet",
             "draft_message", "draft_blik_transfer", "draft_invoice", "make_presentation", "set_timer", "set_alarm",

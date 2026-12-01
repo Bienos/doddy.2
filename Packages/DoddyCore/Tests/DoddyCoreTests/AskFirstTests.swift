@@ -170,6 +170,8 @@ final class AskFirstTests: XCTestCase {
             // Decision 2026-11-27-voice-first-doddy: following less is undone by following again; pausing and resuming
             // the clocks is undone by the opposite.
             "unfollow_news", "pause_resume",
+            // A fare watch on Doddy's own server (owner, 1 Dec 2026): books nothing, stopped in one step.
+            "watch_fares", "unwatch_fares",
         ])
         // `parking_spot` is in neither set: only its "find" runs at once, saving and clearing keep their cards.
         XCTAssertFalse(AskFirst.ownLooks.contains(VoiceToolName.parkingSpot))

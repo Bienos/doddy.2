@@ -48,7 +48,10 @@ import { phoneRecapRoutes } from "./routes/phoneRecaps.js";
 import { watchRoutes } from "./routes/watches.js";
 import { dealWatchRoutes } from "./routes/dealWatches.js";
 import { dealWatchContextFor, type DealWatchContext } from "./deals/dealWatches.js";
-import type { DealWatchSettings } from "./config.js";
+import { fareWatchRoutes } from "./routes/fareWatches.js";
+import { fareWatchContext } from "./fares/fareWatches.js";
+import type { FareSearch } from "./fares/kiwi.js";
+import type { DealWatchSettings, FareWatchSettings } from "./config.js";
 import { deliveryRoutes } from "./routes/deliveries.js";
 import type { DeliveryDeps } from "./delivery/deliveries.js";
 import { watchContext, type WatchContext, type WatchDeps } from "./watches/context.js";
@@ -138,6 +141,8 @@ export interface Deps {
   /** Deal watches against the leaflet catalog (decision 2026-11-13-leaflet-results-and-deal-watches). Needs `cipher` and the
    * catalog on (`deals.settings.catalog.enabled`). `now`: a fixed clock for tests. */
   dealWatches?: { settings: DealWatchSettings; now?: () => Date };
+  /** Fare watches (owner, 1 Dec 2026). Needs `cipher`. Routes never search Kiwi.com; `search` and `now` are for tests. */
+  fareWatches?: { settings: FareWatchSettings; search?: FareSearch; now?: () => Date };
   /** Deliveries through Uber Direct (decision 2026-11-12-uber-direct-deliveries): off unless configured and enabled. Needs `cipher` too. */
   deliveries?: DeliveryDeps;
   /** Texts to the user's contacts (decision 2026-11-09-texts-to-contacts). Off unless true; needs `sms` and `cipher` too. */
@@ -270,6 +275,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.decorate("watchContext", watchCtx ?? null);
   const dealWatchCtx = dealWatchContextFor(deps, deps.watchLog ?? ((msg, extra = {}) => app.log.info(extra, msg)));
   app.decorate("dealWatchContext", dealWatchCtx ?? null);
+  const fareWatchCtx = fareWatchContext(deps.db, {
+    settings: deps.fareWatches?.settings, cipher: deps.cipher, push: deps.push, search: deps.fareWatches?.search,
+    quietHours: deps.quietHours, now: deps.fareWatches?.now, log: deps.watchLog ?? ((msg, extra = {}) => app.log.info(extra, msg)),
+  });
 
   await app.register(accountRoutes(deps, taskCtx));
   await app.register(phoneRoutes(deps));
@@ -298,6 +307,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(jakdojadeRoutes(deps));
   await app.register(watchRoutes(deps, watchCtx));
   await app.register(dealWatchRoutes(deps, dealWatchCtx));
+  await app.register(fareWatchRoutes(deps, fareWatchCtx));
   await app.register(deliveryRoutes(deps));
   return app;
 }

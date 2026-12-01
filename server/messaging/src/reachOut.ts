@@ -17,7 +17,7 @@ import { DEFAULT_TIME_ZONE, inQuietHours, isValidTimeZone } from "./quietHours.j
 type Queryable = pg.Pool | pg.PoolClient;
 
 /** Where an unasked message comes from; only for logs and the idempotency key, never shown. */
-export type ReachOutSource = "errand" | "studio" | "call_result" | "watch" | "deal_watch" | "radar" | "file_watch";
+export type ReachOutSource = "errand" | "studio" | "call_result" | "watch" | "deal_watch" | "radar" | "file_watch" | "fare_watch";
 
 export interface ReachOutSettings { push: boolean; text: boolean }
 

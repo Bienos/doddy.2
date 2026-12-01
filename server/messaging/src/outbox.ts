@@ -271,6 +271,8 @@ export function pushData(idempotencyKey: string | undefined): PushData | undefin
   if (idempotencyKey?.startsWith("radar:")) return { kind: "radar" };
   // A deal watch's offer (decision 2026-11-13-leaflet-results-and-deal-watches) opens Shopping; never the item or the offer.
   if (idempotencyKey?.startsWith("deal-watch:")) return { kind: "deal-watch" };
+  // A fare watch's deal (owner, 1 Dec 2026) opens the fare watches in the app; never the route, the dates or the price.
+  if (idempotencyKey?.startsWith("fare-watch:")) return { kind: "fare-watch" };
   return undefined;
 }
 
