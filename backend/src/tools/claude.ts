@@ -81,11 +81,14 @@ export const RESEARCH_MAX_RESUMES = 2;
 export const RESEARCH_MAX_SOURCES = 5;
 /**
  * Anthropic's server tools, the same types the messaging server's errands use (server/messaging/src/errands/researcher.ts).
- * At most three searches and three page reads per run, and a fetched page is cut at about 6,000 tokens. No other tool
- * exists here, so nothing Claude reads can book, buy, send or start anything.
+ * At most five searches and three page reads per run, and a fetched page is cut at about 6,000 tokens. Searches went
+ * from three to five on 1 Dec 2026 (owner: "ok" to giving quick research more room): a search is fast and cheap next to
+ * a page read, and runs averaged 12.9 s against the 40 s limit (decision 2026-11-30-fewer-voice-tools). Page reads stay
+ * at three, as they are what takes the time. No other tool exists here, so nothing Claude
+ * reads can book, buy, send or start anything.
  */
 export const RESEARCH_TOOLS = [
-  { type: "web_search_20260209", name: "web_search", max_uses: 3 },
+  { type: "web_search_20260209", name: "web_search", max_uses: 5 },
   { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3, max_content_tokens: 6_000 },
 ] as const;
 /** A whole document job, every pause_turn included. Runs after the reply, in the background. */

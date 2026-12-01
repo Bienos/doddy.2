@@ -31,10 +31,10 @@ test("task-call limits default to the ceilings raised on 15 Nov 2026: 6 an hour,
   assert.equal(l.destinationGapMinutes, 5);
 });
 
-test("errands: off by default (switched on with ERRANDS_ENABLED=1), Opus 5.5 at high effort, 30 minutes, 5 open; empty values count as unset", () => {
+test("errands: off by default (switched on with ERRANDS_ENABLED=1), Sonnet 5.5 at high effort (Opus 5.5 before 1 Dec 2026), 30 minutes, 5 open; empty values count as unset", () => {
   const c = loadConfig({ DATABASE_URL: "postgres://x/y", ERRANDS_ENABLED: "", ERRANDS_MODEL: "", ERRANDS_EFFORT: "" });
   assert.deepEqual(c.errandSettings, {
-    enabled: false, browser: false, model: "claude-opus-5-5", effort: "high", timeLimitMinutes: 30, maxOpen: 5, dailyPerAccount: 10, dailyPerServer: 30,
+    enabled: false, browser: false, model: "claude-sonnet-5-5", effort: "high", timeLimitMinutes: 30, maxOpen: 5, dailyPerAccount: 10, dailyPerServer: 30,
     // ADR-702: a pool of 10 a day for accounts still new, "new" for 24 hours, and a finite research budget per errand.
     dailyForNewAccounts: 10, newAccountHours: 24,
     budget: { maxSearches: 40, maxFetches: 40, maxRequests: 30, maxOutputTokens: 300_000 },
@@ -74,7 +74,7 @@ test("errands get a researcher only with an Anthropic key and the switch on", as
   // Keyed but not switched on: still none, because ERRANDS_ENABLED defaults to "0".
   assert.equal(providersFrom(loadConfig({ ...base, ANTHROPIC_API_KEY: "test-key" })).errands.researcher, undefined);
   const keyed = providersFrom(loadConfig({ ...base, ANTHROPIC_API_KEY: "test-key", ERRANDS_ENABLED: "1", ERRANDS_EFFORT: "max" })).errands;
-  assert.equal(keyed.researcher?.model, "claude-opus-5-5");
+  assert.equal(keyed.researcher?.model, "claude-sonnet-5-5");
   assert.equal(providersFrom(loadConfig({ ...base, ANTHROPIC_API_KEY: "test-key", ERRANDS_ENABLED: "0" })).errands.researcher, undefined);
 });
 

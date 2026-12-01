@@ -222,7 +222,7 @@ const schema = z.object({
   ERRANDS_ENABLED: z.enum(["0", "1"]).default("0"),
   /** The errand browser (decision 2026-11-29-doddy-does-more-on-his-own, step 4). Off by default; also needs Playwright's Chromium. */
   ERRAND_BROWSER_ENABLED: z.enum(["0", "1"]).default("0"),
-  ERRANDS_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.\-]{1,63}$/).default("claude-opus-5-5"),
+  ERRANDS_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.\-]{1,63}$/).default("claude-sonnet-5-5"),
   ERRANDS_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("high"),
   // A stuck run ends as failed: time_limit instead of running forever. Not a cap on look-ups.
   ERRAND_TIME_LIMIT_MINUTES: z.coerce.number().int().min(1).max(120).default(30),
