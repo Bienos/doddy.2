@@ -67,6 +67,8 @@
 #    backend/src/flights/kiwi.ts (one fixed tool, search-flight), Duffel only in backend/src/flights/duffel.ts,
 #    and a Duffel order (the one booking write) created only from backend/src/flights/service.ts, after an
 #    approval bound to the exact booking,
+#    and on the messaging server Kiwi.com only in server/messaging/src/fares/kiwi.ts (fare watches, owner 1 Dec 2026:
+#    the same one fixed tool, a search only) and no Duffel at all,
 #  - payments (x402): Coinbase's API only in backend/src/payments/coinbase.ts, the HTTPS client for sellers
 #    only in backend/src/payments/net.ts, wallet signing called only from the payments service (after an
 #    approval bound to the exact terms), and no wallet, key or payment-signing code anywhere in the app.
@@ -492,7 +494,21 @@ PY
   if grep -RInE '\.createOrder\(' --include='*.ts' "$backend_src" | code_only | grep -v "^$flights_service:"; then
     echo "FAIL: a Duffel order is created outside $flights_service." >&2; status=1
   fi
-  if [ -f "$flights_service" ] && ! grep -q 'ask.allows(binding, request.approvalId, "use")' "$flights_service"; then
+  # Fare watches (owner, 1 Dec 2026): the messaging server's worker searches Kiwi.com from one file, through the same one
+# fixed tool, and never reaches Duffel (no booking from a schedule).
+fares_kiwi=server/messaging/src/fares/kiwi.ts
+if [ -d server/messaging/src ]; then
+  if grep -RInE 'mcp\.kiwi\.com|search-flight' --include='*.ts' server/messaging/src | code_only | grep -v "^$fares_kiwi:"; then
+    echo "FAIL: Kiwi.com called on the messaging server outside $fares_kiwi." >&2; status=1
+  fi
+  if [ -f "$fares_kiwi" ] && grep -oE '"(tools/call|tools/list|[a-z]+-[a-z-]+)"' "$fares_kiwi" | grep -vxE '"tools/call"|"search-flight"|"application/json"|"Content-Type"' | grep -q .; then
+    echo "FAIL: $fares_kiwi may call only Kiwi.com's search-flight tool." >&2; status=1
+  fi
+  if grep -RInE 'api\.duffel\.com|duffel' --include='*.ts' -i server/messaging/src | code_only | grep -q .; then
+    echo "FAIL: Duffel on the messaging server; bookings stay in backend/src/flights (ASK-01)." >&2; status=1
+  fi
+fi
+if [ -f "$flights_service" ] && ! grep -q 'ask.allows(binding, request.approvalId, "use")' "$flights_service"; then
     echo "FAIL: ASK-01: a flight booking must use up an approval bound to the exact booking ($flights_service)." >&2; status=1
   fi
   # Payments (x402). Coinbase is reached from one file; sellers from one file; and only the payments

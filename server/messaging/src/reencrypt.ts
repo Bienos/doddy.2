@@ -19,6 +19,7 @@ import { payloadAad as callCaseAad } from "./taskCalls/payload.js";
 import { inputAad, liveAad, resultAad as callResultAad } from "./taskCalls/service.js";
 import { contentAad as watchAad } from "./watches/context.js";
 import { wordsAad as dealWatchAad } from "./deals/dealWatches.js";
+import { dealAad as fareDealAad, routeAad as fareRouteAad } from "./fares/fareWatches.js";
 import { optOutAad, optOutHash } from "./contactTexts.js";
 
 type Row = Record<string, unknown> & { account_id: string };
@@ -81,6 +82,10 @@ export const ENCRYPTED_COLUMNS: EncryptedColumn[] = [
     aad: (r) => deliveryAad(r.account_id, s(r.id)) },
   { table: "deal_watches", column: "words_ciphertext", version: "key_version", key: ["id"], account: "t.account_id",
     aad: (r) => dealWatchAad(r.account_id, s(r.id)) },
+  { table: "fare_watches", column: "route_ciphertext", version: "key_version", key: ["id"], account: "t.account_id",
+    aad: (r) => fareRouteAad(r.account_id, s(r.id)) },
+  { table: "fare_deals", column: "details_ciphertext", version: "key_version", key: ["id"], account: "t.account_id",
+    aad: (r) => fareDealAad(r.account_id, s(r.id)) },
   // A contact's STOP, kept for no account: re-hashed under the new key so it is never forgotten (src/contactTexts.ts).
   { table: "contact_text_opt_outs", column: "number_ciphertext", version: "key_version", key: ["number_hash"], account: "NULL",
     aad: () => optOutAad, rehash: { column: "number_hash", value: (cipher, plain) => optOutHash(cipher, plain.toString("utf8")) } },

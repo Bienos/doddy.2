@@ -439,6 +439,11 @@ public enum VoiceToolRequest: Equatable, Sendable {
     /// This week's leaflets from the chains asked (SHOPPING.md): a read of public data on Doddy's
     /// server, after the user's yes. Nothing about the user goes to the shops.
     case findDeals(DealsRequest)
+    /// A fare watch on Doddy's server (owner, 1 Dec 2026, FareWatches.swift): Kiwi.com searched twice a day, a message
+    /// only for a clear deal. Made at once, with no card; nothing is booked.
+    case watchFares(FareWatchAsk)
+    /// Stops one fare watch, found by its destination (and origin, if given).
+    case unwatchFares(to: String, from: String?)
     /// Builds or changes the invoice draft on screen (ADR-677, InvoiceVoice.swift). Nothing is sent.
     case draftInvoice(InvoiceVoiceUpdate)
     /// "I lost my wallet" (ADR-692): a checklist of official steps on a card. Doddy does none of them;
@@ -637,6 +642,14 @@ public enum VoiceToolRequest: Equatable, Sendable {
             return parseMakeSomething(args, name: name)
         case VoiceToolName.findDeals:
             return parseFindDeals(args, name: name)
+        case VoiceToolName.watchFares:
+            switch FareWatchAsk.parse(args, now: now) {
+            case .success(let ask): return .watchFares(ask)
+            case .failure(let refusal): return .invalid(name: name, reason: refusal.reason)
+            }
+        case VoiceToolName.unwatchFares:
+            guard let to = args.text("to")?.trimmingCharacters(in: .whitespaces) else { return .invalid(name: name, reason: "missing to") }
+            return .unwatchFares(to: to, from: args.text("from")?.trimmingCharacters(in: .whitespaces))
         case VoiceToolName.draftInvoice:
             return parseDraftInvoice(args, name: name)
         case VoiceToolName.lostWallet:

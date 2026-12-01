@@ -3856,6 +3856,13 @@ final class VoiceSessionController {
             // SHOPPING.md 2: at once since 11 Nov 2026, one request to Doddy's server, which reads the
             // chains' leaflets for it and keeps nothing. The answer also stays on the leaflets screen.
             await reply(call.toolCallId, await DealsModel.shared.searchForAgent(request))
+        case .watchFares(let ask):
+            // A fare watch on Doddy's server (owner, 1 Dec 2026, FareWatches.swift): made at once, like a follow with an
+            // alert; the reply is read back from the server's answer. Nothing is booked.
+            await reply(call.toolCallId, await FareWatchVoice.watch(
+                ask, backend: Self.messagingClient(), language: Self.cardsInPolish ? "pl" : "en", timeZone: TimeZone.current.identifier))
+        case .unwatchFares(let to, let from):
+            await reply(call.toolCallId, await FareWatchVoice.unwatch(to: to, from: from, backend: Self.messagingClient()))
         case .lostWallet(let situation):
             // ADR-692: the checklist is its own card and changes nothing. Its steps and links come
             // from DoddyCore's table; a page opens or a number is dialled only on the person's tap.

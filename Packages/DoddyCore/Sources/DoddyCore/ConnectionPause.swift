@@ -41,6 +41,12 @@ public enum ConnectionPause {
         case .findDeals:
             // Doddy's server fetches the chains' leaflet pages for it (SHOPPING.md).
             true
+        case .watchFares:
+            // Doddy's server searches Kiwi.com for it, twice a day (owner, 1 Dec 2026).
+            true
+        case .unwatchFares:
+            // Stopping a fare watch is never held back: it only stops the searches.
+            false
         case .lookAtScreen:
             // A picture of another app's screen goes to Doddy's server and Anthropic
             // (decision 2026-11-09-doddy-looks-at-the-screen).

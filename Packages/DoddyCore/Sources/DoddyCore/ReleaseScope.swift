@@ -139,7 +139,9 @@ public enum Feature: String, CaseIterable, Sendable, Codable {
         case .claudeDocuments: [CloudToolName.askClaude, CloudToolName.makeDocument, CloudToolName.researchNow]
         case .deals: [VoiceToolName.findDeals]
         case .errands: [VoiceToolName.handOverErrand, VoiceToolName.checkErrands, VoiceToolName.cancelTask, VoiceToolName.deleteTask]
-        case .following: [VoiceToolName.followNews, VoiceToolName.unfollowNews, VoiceToolName.following]
+        // What Doddy keeps an eye on for the user: news on the radar, and since 1 Dec 2026 fare watches (FareWatches.swift).
+        case .following: [VoiceToolName.followNews, VoiceToolName.unfollowNews, VoiceToolName.following,
+                          VoiceToolName.watchFares, VoiceToolName.unwatchFares]
         case .health: [VoiceToolName.readHealthWeek]
         case .trainingPlan: [VoiceToolName.openTrainingPlan]
         case .homeKit: [VoiceToolName.controlHome]

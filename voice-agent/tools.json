@@ -2753,6 +2753,41 @@
     },
     {
       "type": "function",
+      "name": "watch_fares",
+      "description": "Propose a fare watch: Doddy's server checks Kiwi.com for a route twice a day and tells the user only when a fare is clearly a deal, by a notification (or a text when a notification can't reach them). Use it when the user asks Doddy to find or keep an eye on cheap flights over time ('znajdź mi tanie loty z Warszawy na weekend w lutym', 'daj znać, jak lot Warszawa–Lizbona w marcu spadnie poniżej 300 zł'). For prices right now use find_flights instead. Pass from and to as the user said them (a city, airport or IATA code; ask for the departure city if they didn't say one), depart_from and depart_to as the first and last day a flight may leave (YYYY-MM-DD; a weekend in February is the whole of February with nights_min 1 and nights_max 3), nights_min and nights_max only for a return trip, and max_price_pln only when the user gave a price. With a price, the user hears about a fare at or under it; without one, only about a fare clearly under the usual price Doddy has seen for that route, after a few days of checks. Nothing is ever booked or paid. It is watched at once, with no card; the result starts with 'added', 'failed', 'invalid' or 'unknown'. Don't ask first: call it, and after the result say in one short line what is watched and how they'll hear. Never say it is watched unless the result starts with added, never say a price (none was checked yet) and never promise when a message comes. If it starts with unknown, don't call it again for the same route.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "string", "description": "Departure city, airport or IATA code as the user said it, e.g. 'Warszawa' or 'KTW'. Letters only."},
+          "to": {"type": "string", "description": "Destination city, airport or IATA code, e.g. 'Lizbona' or 'BCN'. Letters only."},
+          "depart_from": {"type": "string", "description": "The first day a flight may leave, YYYY-MM-DD."},
+          "depart_to": {"type": "string", "description": "The last day a flight may leave, YYYY-MM-DD, at most 62 days after depart_from. Leave out for one day."},
+          "nights_min": {"type": "integer", "description": "For a return trip: the fewest nights away (1 to 30). Leave out for one way."},
+          "nights_max": {"type": "integer", "description": "For a return trip: the most nights away (1 to 30). Leave out for one way."},
+          "max_price_pln": {"type": "integer", "description": "The user's price limit for the whole trip in złoty, only if they gave one."},
+          "adults": {"type": "integer", "description": "Adults, 1 to 9. Default 1."},
+          "direct_only": {"type": "boolean", "description": "True when the user wants direct flights only."}
+        },
+        "required": ["from", "to", "depart_from"]
+      },
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 30, "elevenlabs_tool_id": "not_synced"}
+    },
+    {
+      "type": "function",
+      "name": "unwatch_fares",
+      "description": "Stop one fare watch, when the user asks to stop watching or tracking flight prices for a route ('przestań pilnować lotów do Lizbony'). Pass to, the destination as the user watches it, and from only if they said it. It stops at once, with no card, and its prices are deleted; it can be watched again with watch_fares. The result starts with 'changed', 'not found' (it lists the watched routes; ask which) or 'not changed' (several match: ask which), or 'failed'. Don't ask first: call it, then say in one short line what was done. Never say it was stopped unless the result starts with changed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "to": {"type": "string", "description": "The destination of the watched route, e.g. 'Lizbona'."},
+          "from": {"type": "string", "description": "The departure city of the watched route, only if the user said it, e.g. 'Warszawa'."}
+        },
+        "required": ["to"]
+      },
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "timeout_secs": 30, "elevenlabs_tool_id": "not_synced"}
+    },
+    {
+      "type": "function",
       "name": "pause_resume",
       "description": "Pause or resume Doddy's own stopwatch or focus timer when the user asks ('wstrzymaj stoper', 'pause the focus timer', 'wznów skupienie', 'resume the stopwatch'). It is the same clock the screen's pause button drives. It runs at once, with no card. After an email, a page or the screen was read in this conversation, the app asks one short question first; then ask it and wait. The result starts with 'changed' (it says the time so far or the time left: read it from the result, never guess it), 'not changed' (it was already in that state) or 'failed' (there is no such clock, or it is over). Don't ask first: call it, then say in one short line what was done. Never say it is paused or running again unless the result starts with changed. To stop it for good use clock with action stop_stopwatch or stop_focus.",
       "parameters": {
