@@ -298,6 +298,8 @@ public struct ReleaseScope: Equatable, Sendable {
         VoiceToolName.startWindDown, VoiceToolName.stopWindDown,
         VoiceToolName.lookupContact, VoiceToolName.draftMessage, VoiceToolName.callContact,
         VoiceToolName.calculate, VoiceToolName.convertUnits, VoiceToolName.convertCurrency,
+        // Poland Pack's screen is in every build, so asking for it by voice is too.
+        VoiceToolName.getPolandInfo,
         VoiceToolName.openMap, VoiceToolName.runShortcut,
         // The rough area for places, searches and the weather near the person (decision 2026-11-14-approximate-location-by-voice).
         VoiceToolName.whereAmI,

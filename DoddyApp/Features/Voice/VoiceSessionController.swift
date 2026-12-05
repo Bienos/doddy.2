@@ -3367,6 +3367,10 @@ final class VoiceSessionController {
             // used, with their date, when newer ones can't be fetched.
             let found = await ExchangeRateClient.shared.rates()
             await reply(call.toolCallId, VoiceToolReply.currency(request, rates: found.rates, isLastKnown: found.isLastKnown))
+        case .polandInfo(let request):
+            // IMGW, GIOŚ or NBP's public data, read at once like the currency rates (decision 2026-12-05-poland-pack-by-voice).
+            // The same reader as the Poland Pack screen; the answer is only what the source returned.
+            await reply(call.toolCallId, await PolandVoiceReader.answer(request, polish: Self.cardsInPolish))
         case .upcomingBirthdays(let days):
             // Read only (ADR-269): the agent hears names with the day and month, nothing else.
             guard devices.access(for: .contacts) == .granted else {

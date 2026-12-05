@@ -38,6 +38,9 @@ public enum ConnectionPause {
         case .handOverErrand, .makeSomething:
             // Doddy's server searches and reads the web for it (ADR-570, ADR-740).
             true
+        case .polandInfo:
+            // The iPhone reads IMGW's, GIOŚ's or NBP's public service: another service, so Pause all stops it.
+            true
         case .findDeals:
             // Doddy's server fetches the chains' leaflet pages for it (SHOPPING.md).
             true

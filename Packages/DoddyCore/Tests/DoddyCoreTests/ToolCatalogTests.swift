@@ -136,7 +136,7 @@ final class ToolCatalogTests: XCTestCase {
                         VoiceToolName.list, VoiceToolName.clock, VoiceToolName.note,
                         VoiceToolName.flights, VoiceToolName.places, VoiceToolName.numbers, VoiceToolName.following]),
                        "public lookups, looks at the user's own things, Doddy's own small actions and own changes with Undo or that change nothing (step 2b), every read through Doddy's server, translator start and stop (ADR-619), and text_me to the user's own number (decision 2026-11-09-restaurant-calls-one-tap)")
-        XCTAssertEqual(AskFirst.publicLookups, ["calculate", "convert_units", "convert_currency", "web_search", "news_search", "find_places",
+        XCTAssertEqual(AskFirst.publicLookups, ["calculate", "convert_units", "convert_currency", "get_poland_info", "web_search", "news_search", "find_places",
                                                 "research_now", "plan_trip", "plan_evening", "geocode_place", "get_weather", "wikipedia_search", "wikipedia_summary"])
         for name in AskFirst.publicLookups { XCTAssertEqual(ToolCatalog.descriptor(name)?.effect, .lookup, name) }
         XCTAssertEqual(AskFirst.ownLooks, ["search_memories", "read_list", "read_calendar", "find_free_time", "lookup_contact", "upcoming_birthdays",

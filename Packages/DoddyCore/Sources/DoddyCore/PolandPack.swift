@@ -202,3 +202,137 @@ public enum PolandOpenData {
         return URL(string: "https://api.nbp.pl/api/exchangerates/rates/a/\(normalized.lowercased())/?format=json")
     }
 }
+
+// MARK: - Poland Pack by voice (`get_poland_info`)
+
+/// The few Polish words the voice tool needs to read a topic and a city. A city is never chosen from GPS, and an
+/// unknown one is never swapped for another.
+public enum PolishContext {
+    public static func normalised(_ text: String) -> String {
+        // Foundation's diacritic folding leaves Polish Ł/ł as it is.
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pl_PL"))
+            .lowercased()
+            .replacingOccurrences(of: "ł", with: "l")
+    }
+
+    public static func city(_ text: String) -> PolandCity? {
+        switch normalised(text).replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "") {
+        case "warszawa", "warszawie", "warszawy", "wwarszawie", "warsaw", "wawa", "wwa": .warszawa
+        case "krakow", "krakowie", "krakowa", "wkrakowie", "cracow", "krk": .krakow
+        case "gdansk", "gdansku", "gdanska", "wgdansku": .gdansk
+        case "wroclaw", "wroclawiu", "wroclawia", "wewroclawiu", "wro": .wroclaw
+        case "poznan", "poznaniu", "poznania", "wpoznaniu", "poz": .poznan
+        default: nil
+        }
+    }
+
+    public static func topic(_ text: String) -> PolandInfoTopic? {
+        switch normalised(text) {
+        case "weather", "pogoda", "temperatura", "wiatr": .weather
+        case "warnings", "warning", "ostrzezenia", "ostrzezenie", "alerty", "burze": .warnings
+        case "air", "powietrze", "jakosc powietrza", "smog": .air
+        case "rates", "kursy", "waluty", "kurs", "nbp": .rates
+        default: nil
+        }
+    }
+}
+
+public enum PolandInfoTopic: String, Equatable, Sendable, CaseIterable {
+    case weather, warnings, air, rates
+}
+
+/// One `get_poland_info` call: a topic, and for the local topics the city the person named.
+public struct PolandVoiceRequest: Equatable, Sendable {
+    public let topic: PolandInfoTopic
+    public let city: PolandCity?
+
+    /// Nil when the topic is unknown, when a local topic has no city, or when the city isn't one of the five:
+    /// no silent Warsaw, and never another city in its place.
+    public init?(topic: String, city: String?) {
+        guard let parsed = PolishContext.topic(topic) else { return nil }
+        let said = city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let selected = said.isEmpty ? nil : PolishContext.city(said)
+        if parsed == .rates {
+            self.init(topic: .rates, city: nil)
+            return
+        }
+        guard let selected else { return nil }
+        self.init(topic: parsed, city: selected)
+    }
+
+    public init(topic: PolandInfoTopic, city: PolandCity?) {
+        self.topic = topic
+        self.city = topic == .rates ? nil : city
+    }
+
+    /// The source, for the activity log and "What Doddy did".
+    public var label: String {
+        switch topic {
+        case .weather: "IMGW weather"
+        case .warnings: "IMGW warnings"
+        case .air: "GIOŚ air quality"
+        case .rates: "NBP rates"
+        }
+    }
+}
+
+/// What the agent is told, built only from what the publisher returned: the source, the station and the time, and
+/// an honest "no data" when the source gave none. Nothing is filled in.
+public enum PolandVoiceAnswer {
+    public static func unavailable(polish: Bool) -> String {
+        polish ? "Oficjalne źródło nie zwróciło teraz danych, które da się sprawdzić. Powiedz to i nie zgaduj wyniku."
+            : "The official source returned no data that can be checked right now. Say so and don't guess a result."
+    }
+
+    public static func weather(_ measurement: PolandWeather, polish: Bool) -> String {
+        let temperature = measurement.temperatureCelsius.map { number(1, $0) + " °C" } ?? (polish ? "brak pomiaru temperatury" : "no temperature reading")
+        let parts = [
+            measurement.wind.map { (polish ? "wiatr " : "wind ") + number(1, $0) + " m/s" },
+            measurement.precipitation.map { (polish ? "opady " : "rain ") + number(1, $0) + " mm" },
+        ].compactMap { $0 }
+        return (polish ? "IMGW-PIB, pomiar ze stacji " : "IMGW-PIB, reading at the station ")
+            + measurement.station + " (" + measurement.observedAt + "): " + temperature
+            + (parts.isEmpty ? "" : "; " + parts.joined(separator: "; "))
+            + (polish ? ". To pomiar, nie prognoza." : ". This is a measurement, not a forecast.")
+    }
+
+    public static func warnings(_ status: PolandWarnings, city: PolandCity, polish: Bool) -> String {
+        switch status {
+        case .noWarningsInPoland:
+            return polish ? "IMGW nie podaje teraz żadnych ostrzeżeń meteorologicznych w Polsce."
+                : "IMGW reports no weather warnings in Poland right now."
+        case .locationNotVerified:
+            return polish
+                ? "IMGW ma teraz ostrzeżenia, ale żadne nie wymienia powiatu \(city.name). Szczegóły na meteo.imgw.pl."
+                : "IMGW has warnings out now, but none names \(city.name)'s county. Details at meteo.imgw.pl."
+        case .matching(let items):
+            let summary = items.prefix(3).map { alert in
+                alert.event
+                    + (alert.level.map { polish ? " (stopień \($0))" : " (level \($0))" } ?? "")
+                    + (alert.validTo.map { polish ? " do \($0)" : " until \($0)" } ?? "")
+            }.joined(separator: "; ")
+            return "IMGW, \(city.name): \(summary). " + (polish ? "Szczegóły na meteo.imgw.pl." : "Details at meteo.imgw.pl.")
+        }
+    }
+
+    public static func air(_ index: PolandAirIndex, city: PolandCity, polish: Bool) -> String {
+        (polish ? "GIOŚ, stacja " : "GIOŚ, station ") + index.station + " (\(city.name)): " + index.category + ". "
+            + (polish ? "To indeks z jednej stacji, nie średnia dla miasta." : "This is one station's index, not a city average.")
+    }
+
+    public static func rates(_ rates: [PolandExchangeRate], polish: Bool) -> String {
+        let values = rates.compactMap { rate -> String? in
+            guard let latest = rate.latest else { return nil }
+            return "1 \(rate.code) = \(number(4, latest.mid)) PLN (\(latest.effectiveDate))"
+        }
+        guard !values.isEmpty else { return unavailable(polish: polish) }
+        return (polish ? "Średnie kursy NBP: " : "NBP average rates: ") + values.joined(separator: "; ") + ". "
+            + (polish ? "To nie są kursy kupna ani sprzedaży w banku." : "These are not a bank's buying or selling rates.")
+    }
+
+    /// A dot, whatever the iPhone's region: the agent reads the number out in the conversation's language.
+    private static func number(_ digits: Int, _ value: Double) -> String {
+        String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), value)
+    }
+}

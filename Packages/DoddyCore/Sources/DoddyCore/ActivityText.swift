@@ -161,6 +161,7 @@ public enum ActivityText {
         "Move reminders": "Przenieś przypomnienia",
         // Round 4 (ADR-300 onwards).
         "Converted currency": "Przeliczono walutę",
+        "Checked Polish public data": "Sprawdzono polskie dane publiczne",
         "Save parking spot": "Zapisz miejsce parkowania",
         "Found parking spot": "Odczytano miejsce parkowania",
         "Clear parking spot": "Usuń miejsce parkowania",

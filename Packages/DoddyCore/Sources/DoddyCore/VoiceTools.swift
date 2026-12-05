@@ -90,6 +90,8 @@ public enum VoiceToolName {
     public static let makeSomething = "make_something"
     /// This week's leaflets, read on Doddy's server on request (SHOPPING.md, Deals.swift).
     public static let findDeals = "find_deals"
+    /// Official Polish public data (IMGW, GIOŚ, NBP) read on the iPhone when asked: Poland Pack by voice.
+    public static let getPolandInfo = "get_poland_info"
 }
 
 /// The functions a user turns on or off in Settings, Connections. The ones that need no iOS permission
@@ -439,6 +441,8 @@ public enum VoiceToolRequest: Equatable, Sendable {
     /// This week's leaflets from the chains asked (SHOPPING.md): a read of public data on Doddy's
     /// server, after the user's yes. Nothing about the user goes to the shops.
     case findDeals(DealsRequest)
+    /// Official Polish public data for a city the person named (never from GPS), or NBP's rates.
+    case polandInfo(PolandVoiceRequest)
     /// A fare watch on Doddy's server (owner, 1 Dec 2026, FareWatches.swift): Kiwi.com searched twice a day, a message
     /// only for a clear deal. Made at once, with no card; nothing is booked.
     case watchFares(FareWatchAsk)
@@ -642,6 +646,14 @@ public enum VoiceToolRequest: Equatable, Sendable {
             return parseMakeSomething(args, name: name)
         case VoiceToolName.findDeals:
             return parseFindDeals(args, name: name)
+        case VoiceToolName.getPolandInfo:
+            guard let topic = args.text("topic") else {
+                return .invalid(name: name, reason: "missing topic (weather, warnings, air or rates)")
+            }
+            guard let request = PolandVoiceRequest(topic: topic, city: args.text("city")) else {
+                return .invalid(name: name, reason: "topic is weather, warnings, air or rates; weather, warnings and air need the city the person named: Warszawa, Kraków, Gdańsk, Wrocław or Poznań. For another city use web_search.")
+            }
+            return .polandInfo(request)
         case VoiceToolName.watchFares:
             switch FareWatchAsk.parse(args, now: now) {
             case .success(let ask): return .watchFares(ask)

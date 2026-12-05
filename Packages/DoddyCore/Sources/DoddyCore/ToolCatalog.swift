@@ -176,6 +176,8 @@ public enum ToolCatalog {
         .init(VoiceToolName.calculate, .lookup, .runsNow),
         .init(VoiceToolName.convertUnits, .lookup, .runsNow),
         .init(VoiceToolName.convertCurrency, .lookup, .runsNow),
+        // Poland Pack by voice: IMGW, GIOŚ and NBP's public data, read on the iPhone (decision 2026-12-05-poland-pack-by-voice).
+        .init(VoiceToolName.getPolandInfo, .lookup, .runsNow),
         // Another app opens with it filled in; nothing is sent by Doddy.
         .init(VoiceToolName.openMap, .handoff, .runsNow),
         // A food delivery app opens when asked while Doddy is on screen, otherwise its card waits for a yes or a tap
