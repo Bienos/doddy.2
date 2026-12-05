@@ -14,10 +14,13 @@ public final class SQLiteListRepository: ListRepository {
         self.now = now
     }
 
+    /// Every list, oldest first. `memories_category_time` finds the lists without reading the notes.
+    static let allListsSQL = "SELECT * FROM memories WHERE category = ? ORDER BY captured_at_ms, rowid"
+
     public func lists() async throws -> [DoddyList] {
         try await dbQueue.read { db in
             let records = try Row.fetchAll(
-                db, sql: "SELECT * FROM memories WHERE category = ? ORDER BY captured_at_ms, rowid",
+                db, sql: Self.allListsSQL,
                 arguments: [MemoryCategory.list.rawValue]
             ).map(Self.record(from:))
             let items = Dictionary(grouping: try Self.allItems(db), by: \.listID)
