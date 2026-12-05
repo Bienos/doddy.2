@@ -7,8 +7,9 @@
 // What is kept: the words, encrypted with MEMORY_ENCRYPTION_KEY (associated data "{account}:deal-watch:{id}"); the price,
 // the chains and the push's language in plain; the account. Each offer a watch found is kept once, as a keyed hash, so
 // its push is queued once (idempotency key "deal-watch:{watch}:{offer}"). The push carries a kind only ("deal-watch"),
-// never the words, the shop or the price: the app reads the matches when opened. Quiet hours (Europe/Warsaw, the
-// leaflets' country) hold it; a daily cap per account and one push per watch per check keep it rare. Deleted when it
+// never the words, the shop or the price: the app reads the matches when opened. Quiet hours in the user's own zone (the
+// one their iPhone sent, Europe/Warsaw until it has) hold it; a daily cap per account and one push per watch per check
+// keep it rare. Deleted when it
 // ends, on DELETE, and with the account (ON DELETE CASCADE). Logs carry ids and counts, never words.
 //
 // No approval digest: nothing is bought, sent or read outside on the person's behalf; the one effect is a push to the
@@ -21,13 +22,13 @@ import { hmacSha256, type TextCipher } from "../crypto.js";
 import { inTransaction, type Db } from "../db.js";
 import { canPush, EncryptionNotConfigured, enqueue } from "../outbox.js";
 import type { PushSender } from "../providers/types.js";
-import { DEFAULT_TIME_ZONE, inQuietHours, QUIET_HOURS_DEFAULT, type QuietHours } from "../quietHours.js";
+import { inQuietHours, QUIET_HOURS_DEFAULT, type QuietHours } from "../quietHours.js";
 import { CATALOG_CHAINS, DbCatalogStore, isCatalogChain, materialFromSnapshot, type CatalogStore } from "./catalog.js";
 import { warsawDay } from "./chains/common.js";
 import { normalize } from "./match.js";
 import { itemOffers, type DealsDeps, type ProductFacts } from "./service.js";
 import type { Offer, ReadChain } from "./types.js";
-import { reachOutSettings } from "../reachOut.js";
+import { reachOutSettings, userTimeZone } from "../reachOut.js";
 
 export const ITEM_MAX = 60;
 export const MAX_PRICE_MINOR = 10_000_000;
@@ -320,9 +321,10 @@ export function pushText(language: "pl" | "en"): string {
 }
 
 /**
- * Tells about new offers: per watch, one push for its earliest untold offer (outside quiet hours, under the account's
- * daily cap, when the account has a device), the rest shown in the app. An offer found more than a day ago is shown in
- * the app only. Runs after each check and in the catalog's loop, so an offer held by quiet hours is told when they end.
+ * Tells about new offers: per watch, one push for its earliest untold offer (outside quiet hours in the user's zone, under
+ * the account's daily cap, when the account has a device), the rest shown in the app. An offer found more than a day ago
+ * is shown in the app only. Runs after each check and in the catalog's loop, so an offer held by quiet hours is told when
+ * they end.
  */
 export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
@@ -332,11 +334,6 @@ export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<str
   const stale = await ctx.db.query(
     "UPDATE deal_watch_hits SET told_at = $1, told_by = 'app' WHERE told_at IS NULL AND found_at < $2", [now, new Date(now.getTime() - TELL_WITHIN_MS)]);
   add("stale", stale.rowCount ?? 0);
-  if (inQuietHours(now, DEFAULT_TIME_ZONE, ctx.quietHours)) {
-    const { rows: [held] } = await ctx.db.query<{ n: number }>("SELECT count(*)::int AS n FROM deal_watch_hits WHERE told_at IS NULL");
-    add("held_quiet_hours", held?.n ?? 0);
-    return counts;
-  }
   const { rows: watches } = await ctx.db.query<{ watch_id: string }>(
     "SELECT DISTINCT watch_id FROM deal_watch_hits WHERE told_at IS NULL LIMIT 500");
   for (const { watch_id } of watches) {
@@ -345,6 +342,8 @@ export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<str
         const { rows: [w] } = await c.query<{ account_id: string; language: "pl" | "en" }>(
           "SELECT account_id, language FROM deal_watches WHERE id = $1 FOR UPDATE", [watch_id]);
         if (!w) return "gone";
+        // Quiet hours where the user is: the offers stay untold until a run after they end.
+        if (inQuietHours(now, await userTimeZone(c, w.account_id), ctx.quietHours)) return "held_quiet_hours";
         const { rows: hits } = await c.query<{ offer_key: Buffer }>(
           "SELECT offer_key FROM deal_watch_hits WHERE watch_id = $1 AND told_at IS NULL ORDER BY found_at, offer_key FOR UPDATE", [watch_id]);
         if (hits.length === 0) return "nothing";

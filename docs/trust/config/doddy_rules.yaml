@@ -263,6 +263,10 @@ contact_policy:
   morning_calls_per_server_default: 10
   morning_call_stop: one_sentence_or_one_tap_at_once
   morning_call_plan: server_held_counts_and_times_only
+  # Doddy reaching the user on his own (decisions 2026-11-29-doddy-does-more-on-his-own, 2026-11-30-doddy-reaches-you;
+  # server/messaging/src/reachOut.ts): per account per UTC day; test/unit.test.ts checks these values.
+  unasked_pushes_per_account_day_default: 10
+  unasked_texts_per_account_day: 3
   quiet_hours_default:
     start: "21:00"
     end: "08:00"
@@ -270,7 +274,11 @@ contact_policy:
     timezone_fallback: Europe/Warsaw
     # radar_alert_pushes: On my radar's "as it happens" notifications wait outside quiet hours
     # (decision 2026-11-10-radar-alerts, server/messaging/src/news/radar.ts); a daily summary comes at the time the person chose.
-    applies_to: [scheduled_calls,radar_alert_pushes]
+    # deal_watch_pushes: leaflet deal-watch notifications wait in the user's own zone (server/messaging/src/deals/dealWatches.ts).
+    # reach_out_messages: everything Doddy sends unasked through server/messaging/src/reachOut.ts (a finished errand, Studio
+    # item, file or task call, a price or fare watch): a notification is queued for the end of quiet hours, a text waits in
+    # the app. Unasked notifications are also capped per account per UTC day (UNASKED_PUSHES_DAILY_PER_ACCOUNT).
+    applies_to: [scheduled_calls,radar_alert_pushes,deal_watch_pushes,reach_out_messages]
     override: per_call_on_card
 release_gates:
   blocking: [unapproved_external_write, false_action_success, cross_user_data_leak, unauthorized_memory_access, prompt_injection_permission_bypass, unsafe_emotional_manipulation]

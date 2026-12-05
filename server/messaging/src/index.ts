@@ -6,6 +6,7 @@ import { createPool, migrateOrExit } from "./db.js";
 import { fareWatchContext } from "./fares/fareWatches.js";
 import { createAccountVerifier } from "./doddyAccount.js";
 import { providersFrom, scheduledCallsFrom } from "./providers/index.js";
+import { configureReachOut } from "./reachOut.js";
 import { callsAvailable } from "./routes/twilioVoice.js";
 import { taskCallContext } from "./taskCalls/context.js";
 import { errandContext } from "./errands/context.js";
@@ -19,6 +20,8 @@ const config = loadConfig();
 const db = createPool(config.databaseUrl);
 await migrateOrExit(db, log);
 const providers = providersFrom(config);
+// Unasked notifications per day and quiet hours for Doddy reaching the user on his own (src/reachOut.ts).
+configureReachOut({ pushesPerDay: config.unaskedPushesPerDay, quietHours: config.quietHours });
 const deps = {
   db, ...providers, twilioAuthToken: config.twilio?.authToken, publicBaseUrl: config.publicBaseUrl,
   accounts: config.supabaseUrl ? createAccountVerifier({ projectUrl: config.supabaseUrl }) : null,

@@ -15,6 +15,8 @@ import { parseClock, QUIET_HOURS_DEFAULT, type QuietHours } from "./quietHours.j
 import type { StudioSettings } from "./studio/context.js";
 import { PLAN_TIER_NAMES, stepModelsFrom, type PlanTier } from "./studio/models.js";
 
+/** Unasked notifications per account per UTC day (src/reachOut.ts, UNASKED_PUSHES_DAILY_PER_ACCOUNT): a guess, the owner's to change. */
+export const DEFAULT_UNASKED_PUSHES_PER_DAY = 10;
 /** Active morning calls on the whole server by default (decision 2026-11-14-morning-call): half the server's daily calls. */
 export const MORNING_CALLS_MAX_PER_SERVER_DEFAULT = 10;
 
@@ -99,6 +101,9 @@ const schema = z.object({
   // account's own 10 calls a day stay).
   SMS_DAILY_PER_ACCOUNT: z.coerce.number().int().min(1).max(1000).default(30),
   SMS_DAILY_PER_SERVER: z.coerce.number().int().min(1).max(100000).default(300),
+  // Notifications Doddy sends unasked (src/reachOut.ts: a task, a call, a file or a watch he follows has news) per
+  // account per UTC day. Past it the result waits in the app. 0: none at all. The default is the owner's to change.
+  UNASKED_PUSHES_DAILY_PER_ACCOUNT: z.coerce.number().int().min(0).max(100).default(DEFAULT_UNASKED_PUSHES_PER_DAY),
   OUTBOUND_CALLS_DAILY_PER_SERVER: z.coerce.number().int().min(1).max(10000).default(20),
   // Calls to Doddy's number put through per account (a rolling 24 hours, like "call me") and for the server per UTC
   // day; the server's count includes forwarded call-backs. Past either, the caller hears a fixed line.
@@ -567,6 +572,8 @@ export interface Config {
    */
   twilioTaskRecords?: { accountSid: string; authToken: string };
   quietHours: QuietHours;
+  /** Unasked notifications per account per UTC day (src/reachOut.ts). */
+  unaskedPushesPerDay: number;
   taskCalls?: TaskCallConfig;
   /** The workspace post-call webhook's HMAC secret, also when task calls are off (phone-line recaps use it). */
   elevenLabsWebhookSecret?: string;
@@ -700,6 +707,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       start: e.QUIET_HOURS_START ? parseClock(e.QUIET_HOURS_START)! : QUIET_HOURS_DEFAULT.start,
       end: e.QUIET_HOURS_END ? parseClock(e.QUIET_HOURS_END)! : QUIET_HOURS_DEFAULT.end,
     },
+    unaskedPushesPerDay: e.UNASKED_PUSHES_DAILY_PER_ACCOUNT,
     elevenLabsWebhookSecret: e.ELEVENLABS_WEBHOOK_SECRET,
     taskCalls: withBookAgent(all<Omit<TaskCallConfig, "bookAgentId" | "orderAgentId" | "tellAgentId">>({
       twilioAccountSid: e.TWILIO_TASK_ACCOUNT_SID ?? e.TWILIO_ACCOUNT_SID,

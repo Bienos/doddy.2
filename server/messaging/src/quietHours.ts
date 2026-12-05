@@ -49,5 +49,22 @@ export function minutesInQuietHours(m: number, quiet: QuietHours = QUIET_HOURS_D
   return quiet.start < quiet.end ? m >= quiet.start && m < quiet.end : m >= quiet.start || m < quiet.end;
 }
 
+/**
+ * When quiet hours are over on the wall clock of `zone`: `at` itself when it is outside them, else the first moment
+ * their end (08:00 by default) shows on the zone's clock. A summer-time change in between moves the wall clock by an
+ * hour, so the answer is checked against the zone's own clock and corrected, rather than counted in fixed minutes.
+ */
+export function quietHoursEnd(at: Date, zone: string, quiet: QuietHours = QUIET_HOURS_DEFAULT): Date {
+  const now = localMinutes(at, zone);
+  if (!minutesInQuietHours(now, quiet)) return at;
+  let t = at.getTime() - (at.getTime() % 60_000) + ((quiet.end - now + 1440) % 1440) * 60_000;
+  for (let i = 0; i < 2; i++) {
+    const off = ((localMinutes(new Date(t), zone) - quiet.end + 720) % 1440 + 1440) % 1440 - 720; // signed, in minutes
+    if (off === 0) break;
+    t -= off * 60_000;
+  }
+  return new Date(t);
+}
+
 /** "18:05" in `zone`, for notifications about a call. */
 export const localClock = (at: Date, zone: string) => formatClock(localMinutes(at, zone));
