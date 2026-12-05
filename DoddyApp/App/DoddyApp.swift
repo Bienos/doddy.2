@@ -56,6 +56,9 @@ struct DoddyApp: App {
         let learning = LearningStore(service: environment.learningService)
         learning.attach(to: ActivityLogStore.shared)
         store.learning = learning
+        // The background tidy of learned facts (LEARNING_LOOP.md): iOS needs its handler before the app finishes
+        // launching. It runs only while charging, with learning on, and sends nothing anywhere.
+        LearnedFactTidyTask.register()
         // Deleting a note, or everything, also clears what "What Doddy did" kept of it (review C2).
         store.activity = ActivityLogStore.shared
         // A reminder's "Done" or "Tomorrow 09:00" can start the app in the background.
