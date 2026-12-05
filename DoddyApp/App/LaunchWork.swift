@@ -93,8 +93,9 @@ enum LaunchWork {
                 await SharedListsController.shared.syncAllUnlessRecent()
                 await SharedListsController.shared.startLiveUpdates()
             }),
-            // Keeps the check-ins' words in the iPhone's current language (ADR-220).
-            ("Morning check-in", { if MorningCheckInSettings.stored().isOn { _ = await MorningCheckInScheduler.apply(.stored()) } }),
+            // Keeps the check-ins' words in the iPhone's current language (ADR-220) and the next mornings scheduled with
+            // their counts. On by default (decision 2026-12-05-morning-check-in-on-with-counts), so never iOS's question here.
+            ("Morning check-in", { if MorningCheckInSettings.stored().isOn { _ = await MorningCheckInScheduler.apply(.stored(), askPermission: false) } }),
             ("Tidy up", { if TidyUpSettings.stored().isOn { _ = await TidyUpScheduler.apply(.stored()) } }),
             ("Evening wrap-up", { if EveningWrapUpSettings.stored().isOn { _ = await EveningWrapUpScheduler.apply(.stored()) } }),
             ("Weekly look back", { if WeeklyLookBackSettings.stored().isOn { _ = await WeeklyLookBackScheduler.apply(.stored()) } }),

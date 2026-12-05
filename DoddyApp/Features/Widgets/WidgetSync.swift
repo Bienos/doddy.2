@@ -55,6 +55,9 @@ final class WidgetSync {
         PhoneWatchLink.shared.send(WidgetSnapshot.make(
             memories: shareable, lists: store.lists, pinned: pinned, reminders: current,
             showReminderText: showReminderText, isOn: true, now: now, hidesDoddy: Self.hidesDoddy, appLockOn: appLockOn))
+        // The morning check-in's counts follow the same changes (decision 2026-12-05-morning-check-in-on-with-counts);
+        // it schedules again only when a morning's words would change.
+        MorningCheckInScheduler.refreshIfChanged()
         guard isAvailable else { return }
         // Same content as last time: no write, no widget reload (the time stamp alone isn't news).
         if let lastWritten, lastWritten.hasSameContent(as: snapshot) { return }

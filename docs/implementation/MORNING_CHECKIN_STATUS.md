@@ -1,6 +1,14 @@
 # Morning check-in status (ADR-220)
 Date: 2026-10-10. Owner: "do all of them" (item 5 of the proposed list).
 
+## Changed on 5 Dec 2026 (owner: "on by default, yes show counts"; decision `2026-12-05-morning-check-in-on-with-counts`)
+- **On by default**, at 08:00 on weekdays (the same as Quick start's suggestion). A person who turns it off keeps it off: every stored choice wins. Launch and refreshes never show iOS's notification question; only the Settings switch asks. Until notifications are allowed, Settings says the check-in can't ring.
+- **The notification says how many**, never what: "Today: 3 reminders, 2 lists. A quick look?" / "Na dziś: 3 przypomnienia, 2 listy. Szybki rzut oka?" (Polish plurals), or the old question when nothing waits. With the Face ID lock on it carries no counts.
+- **No longer one repeating request:** the next 5 mornings are separate requests, each with that day's counts (`MorningCheckIn.requests(_:after:)`, `MorningBriefing.counts`). They are scheduled again at launch and whenever notes, lists or reminders change (`MorningCheckInScheduler.refreshIfChanged`, called from `WidgetSync.refresh`), and only when a morning's words change. Counts are as of the last change Doddy saw: a shared list edited by someone else while Doddy is closed can be off by its change. If Doddy isn't opened for five mornings in a row, the check-ins stop until it is.
+- Not compiled here; the hosted `ios-build` compiles it. Not seen on a device.
+
+The rest of this page describes the first version (10 Oct 2026).
+
 ## What ships
 - **Off by default.** Settings › Morning check-in:
   - switch, time (08:00 by default) and "Weekdays only";
