@@ -12,6 +12,7 @@ import { DeviceSessionIssuer } from "./deviceSession.js";
 import { DOCUMENT_STALE_AFTER_MS, DocumentLinks, DocumentSeal } from "./documents.js";
 import { AnthropicClaudeProvider, type ClaudeProvider, MockClaudeProvider } from "./tools/claude.js";
 import { createHandler } from "./http.js";
+import { runHousekeeping } from "./housekeeping.js";
 import { MemoryChat } from "./memory/chat.js";
 import { MemoryCipher } from "./memory/crypto.js";
 import { MEMORY_KEPT_DAYS } from "./memory/contract.js";
@@ -316,43 +317,44 @@ export async function buildApp(
   });
   server.requestTimeout = 20_000;
   server.headersTimeout = 10_000;
-  // Retention and abandoned sign-ins: once at start, then hourly while the server runs. The sweep
-  // runs first so an expired attempt's connection is queued for removal before prune drops the attempt.
+  // Retention and abandoned sign-ins: once at start, then hourly while the server runs. The sweeps run first so an
+  // expired attempt's connection is queued for removal before prune drops the attempt. Every step runs even when an
+  // earlier one fails, and each failure is logged by the step's name (`housekeeping.ts`). Kept memory (ADR-603) is
+  // swept here too. Documents written in plain text before they were encrypted at rest are encrypted last, once each
+  // (idempotent; decision 2026-11-12-documents-at-rest). A run still going when the next is due is not doubled.
+  let running = false;
   const housekeeping = () => {
-    void Promise.allSettled([
-      service.sweepAbandoned(),
-      tools.sweepAbandoned(),
-      // ADR-818: a deleted person's Supabase sign-in, when the first try failed.
-      ...(supabaseUsers ? [accountEraser.sweep([SUPABASE_AUTH_CLEANUP])] : []),
-    ])
-      .then(() => store.prune(Date.now()))
-      .then(() => store.failStaleDocuments(Date.now(), DOCUMENT_STALE_AFTER_MS))
-      .then(() => store.pruneDocuments(Date.now()))
-      .then(() => store.pruneClaudeUsage(Date.now() - 400 * 86_400_000))
-      .then(() => store.pruneLogbook(oldestKeptDay(Date.now())))
-      .then(() => store.pruneOwnerAudit(Date.now() - OWNER_AUDIT_KEPT_DAYS * 86_400_000))
-      .then(() => store.pruneTokenFloors(Date.now()))
-      .then(() => store.pruneDeviceCutoffs(Date.now()))
-      .then(() => store.pruneDevices(Date.now() - DEVICE_KEPT_DAYS * DAY_MS))
-      .then(() => store.pruneAccountLinkCodes(Date.now()))
-      .then(() => (web ? store.pruneWeb(Date.now(), SESSION_IDLE_MS) : 0))
-      .catch(() => {}); // the store closed with the server; the next start sweeps again
-    // Kept memory (ADR-603) is swept on its own, so a failure in the steps above can't skip it, and its
-    // own failure is logged (the step's name only, never a row) instead of going unseen.
-    const cutoff = Date.now() - MEMORY_KEPT_DAYS * 86_400_000;
-    for (const [step, sweep] of [
-      ["conversations", () => store.pruneMemoryConversations(cutoff)],
-      ["notes", () => store.pruneMemoryNotes(cutoff)],
-      ["messages", () => store.pruneMessageThreads(cutoff)],
-    ] as const) {
-      sweep().catch(() => log({ level: "warn", event: "memory_sweep_failed", step }));
-    }
-    // Documents written in plain text before they were encrypted at rest are encrypted here, once each
-    // (idempotent; decision 2026-11-12-documents-at-rest). The count only, never a name.
-    store
-      .sealPlaintextDocuments()
-      .then((count) => (count > 0 ? log({ level: "info", event: "documents_encrypted", count }) : undefined))
-      .catch(() => log({ level: "warn", event: "documents_encrypt_failed" }));
+    if (running) return;
+    running = true;
+    const now = Date.now();
+    const kept = now - MEMORY_KEPT_DAYS * 86_400_000;
+    void runHousekeeping(
+      [
+        ["sweep_calendar", () => service.sweepAbandoned()],
+        ["sweep_tools", () => tools.sweepAbandoned()],
+        // ADR-818: a deleted person's Supabase sign-in, when the first try failed.
+        ...(supabaseUsers ? [["sweep_supabase", () => accountEraser.sweep([SUPABASE_AUTH_CLEANUP])] as const] : []),
+        ["prune", () => store.prune(now)],
+        ["documents_stale", () => store.failStaleDocuments(now, DOCUMENT_STALE_AFTER_MS)],
+        ["documents", () => store.pruneDocuments(now)],
+        ["claude_usage", () => store.pruneClaudeUsage(now - 400 * 86_400_000)],
+        ["logbook", () => store.pruneLogbook(oldestKeptDay(now))],
+        ["owner_audit", () => store.pruneOwnerAudit(now - OWNER_AUDIT_KEPT_DAYS * 86_400_000)],
+        ["token_floors", () => store.pruneTokenFloors(now)],
+        ["device_cutoffs", () => store.pruneDeviceCutoffs(now)],
+        ["devices", () => store.pruneDevices(now - DEVICE_KEPT_DAYS * DAY_MS)],
+        ["account_link_codes", () => store.pruneAccountLinkCodes(now)],
+        ...(web ? [["web", () => store.pruneWeb(now, SESSION_IDLE_MS)] as const] : []),
+        ["memory_conversations", () => store.pruneMemoryConversations(kept)],
+        ["memory_notes", () => store.pruneMemoryNotes(kept)],
+        ["messages", () => store.pruneMessageThreads(kept)],
+        ["documents_encrypt", () => store.sealPlaintextDocuments()],
+      ],
+      log,
+      () => store.closed, // the store closed with the server; the next start runs it again
+    ).finally(() => {
+      running = false;
+    });
   };
   housekeeping();
   const pruning = setInterval(housekeeping, 3_600_000);
