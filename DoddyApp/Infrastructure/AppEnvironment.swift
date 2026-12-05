@@ -114,7 +114,8 @@ struct AppEnvironment: Sendable {
                 learningService: LearningService(
                     facts: SQLiteLearnedFactRepository(database: database),
                     procedures: SQLiteProcedureRepository(database: database),
-                    outcomes: SQLiteOutcomeEventRepository(database: database)),
+                    outcomes: SQLiteOutcomeEventRepository(database: database),
+                    arrangements: SQLiteRoutineArrangementRepository(database: database)),
                 callCaseRepository: SQLiteCallCaseRepository(database: database),
                 errandRepository: SQLiteErrandRepository(database: database),
                 messageThreadRepository: SQLiteMessageThreadRepository(database: database),

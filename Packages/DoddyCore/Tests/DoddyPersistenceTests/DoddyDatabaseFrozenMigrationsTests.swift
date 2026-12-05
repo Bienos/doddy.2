@@ -38,6 +38,7 @@ final class DoddyDatabaseFrozenMigrationsTests: XCTestCase {
         "v23_memories_category_index",
         "v24_learned_fact_replaced_by",
         "v25_memory_vectors",
+        "v26_routine_arrangements",
     ]
 
     func testMergedMigrationsKeepTheirNamesAndTheirOrder() {

@@ -116,13 +116,19 @@ public enum ProcedureDetector {
         return nil
     }
 
-    /// `existingSequences` are the tool sequences of every procedure row, whatever its status:
-    /// a sequence the user said no to, or retired, is not proposed again when a later day
-    /// would give it new evidence.
-    public static func detect(
-        events: [OutcomeEvent], knownDigests: Set<String>, existingSequences: Set<[String]> = [], now: Date,
-        calendar: Calendar = .current, polish: Bool = false
-    ) -> [LearningProposal] {
+    /// One conversation's completed tool sequence on one day: the newest such conversation that day.
+    public struct SequenceEpisode: Equatable, Sendable {
+        public let day: Date
+        public let at: Date
+        public let ids: [String]
+    }
+
+    /// Every sequence of two to `Procedure.maxSteps` allowed tools completed in one conversation in the last
+    /// `windowDays`, with one episode per day, newest day first. The detector and the routine offer
+    /// (`RoutineOfferRules`) count days from the same place.
+    public static func episodesByDay(
+        events: [OutcomeEvent], now: Date, calendar: Calendar = .current
+    ) -> [[String]: [SequenceEpisode]] {
         let since = now.addingTimeInterval(-Double(windowDays) * 86_400)
         let usable = events.filter {
             $0.kind == .completed && $0.createdAt >= since && $0.createdAt <= now
@@ -131,23 +137,35 @@ public enum ProcedureDetector {
         // One sequence per conversation, in the order the tools completed.
         var bySession: [String: [OutcomeEvent]] = [:]
         for event in usable { bySession[event.detail.sessionID!, default: []].append(event) }
-        struct Episode { let day: Date; let ids: [String]; let at: Date }
-        var sequences: [[String]: [Episode]] = [:]
+        var sequences: [[String]: [SequenceEpisode]] = [:]
         for (_, ordered) in bySession {
             let sorted = ordered.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
             let tools = sorted.compactMap(\.detail.toolName)
             guard tools.count >= 2, tools.count <= Procedure.maxSteps else { continue }
             let day = calendar.startOfDay(for: sorted[0].createdAt)
-            sequences[tools, default: []].append(Episode(day: day, ids: sorted.map(\.id.uuidString), at: sorted[0].createdAt))
+            sequences[tools, default: []].append(SequenceEpisode(day: day, at: sorted[0].createdAt, ids: sorted.map(\.id.uuidString)))
         }
+        return sequences.mapValues { episodes in
+            // One episode per day, the newest days first.
+            var byDay: [Date: SequenceEpisode] = [:]
+            for episode in episodes where byDay[episode.day].map({ episode.at > $0.at }) ?? true { byDay[episode.day] = episode }
+            return byDay.values.sorted { $0.at > $1.at }
+        }
+    }
+
+    /// `existingSequences` are the tool sequences of every procedure row, whatever its status:
+    /// a sequence the user said no to, or retired, is not proposed again when a later day
+    /// would give it new evidence.
+    public static func detect(
+        events: [OutcomeEvent], knownDigests: Set<String>, existingSequences: Set<[String]> = [], now: Date,
+        calendar: Calendar = .current, polish: Bool = false
+    ) -> [LearningProposal] {
+        let since = now.addingTimeInterval(-Double(windowDays) * 86_400)
+        let sequences = episodesByDay(events: events, now: now, calendar: calendar)
         let tallies = ToolOutcomeCounts.tally(events, since: since, now: now)
         var proposals: [LearningProposal] = []
-        for (tools, episodes) in sequences.sorted(by: { $0.key.joined(separator: ">") < $1.key.joined(separator: ">") }) {
+        for (tools, days) in sequences.sorted(by: { $0.key.joined(separator: ">") < $1.key.joined(separator: ">") }) {
             guard holdBack(tools, tallies: tallies, now: now) == nil else { continue }
-            // One episode per day, the newest days first.
-            var byDay: [Date: Episode] = [:]
-            for episode in episodes where byDay[episode.day].map({ episode.at > $0.at }) ?? true { byDay[episode.day] = episode }
-            let days = byDay.values.sorted { $0.at > $1.at }
             guard days.count >= minDays, !existingSequences.contains(tools) else { continue }
             let evidence = Array(days.prefix(minDays))
             let ids = evidence.flatMap(\.ids)

@@ -28,6 +28,7 @@ struct LearningCardsView: View {
         switch item {
         case .fact: NSLocalizedString("Remember this about you?", comment: "")
         case .procedure: NSLocalizedString("Save this routine?", comment: "")
+        case .routineOffer: NSLocalizedString("Remind you on a schedule?", comment: "")
         }
     }
 
@@ -45,7 +46,32 @@ struct LearningCardsView: View {
             }
             Text("You did these in this order on three different days. If you save it, you can ask Doddy for it by name. Every step still asks you first, every time.")
                 .font(.footnote).foregroundStyle(Theme.secondaryText)
+        case .routineOffer(let offer):
+            Text(offer.procedure.triggerText).font(.body.weight(.semibold))
+            ForEach(offer.procedure.steps, id: \.number) { step in
+                Text(LearnedView.stepText(step)).font(.subheadline)
+            }
+            Text(verbatim: LearnedView.scheduleText(offer.arrangement.schedule)).font(.subheadline)
+            Text("You did this routine on three different days lately. Doddy can remind you at these times for the next 30 days. A reminder does nothing on its own: when you ask for the routine, every step still shows you its card and waits for your yes. Stop it any time in Settings, What I've learned.")
+                .font(.footnote).foregroundStyle(Theme.secondaryText)
         }
+    }
+
+    private func saveLabel(_ item: LearningCardItem) -> String {
+        if case .routineOffer = item { return NSLocalizedString("Yes, remind me", comment: "Routine offer card") }
+        return NSLocalizedString("Save", comment: "")
+    }
+
+    private func neverLabel(_ item: LearningCardItem) -> String {
+        if case .routineOffer = item { return NSLocalizedString("No thanks", comment: "Routine offer card") }
+        return NSLocalizedString("Never this", comment: "")
+    }
+
+    private func savedText(_ item: LearningCardItem) -> String {
+        if case .routineOffer = item {
+            return NSLocalizedString("Done. Doddy will remind you for 30 days. You can stop it in Settings, What I've learned.", comment: "Routine offer card")
+        }
+        return NSLocalizedString("Saved. You can change or remove it in Settings, What I've learned.", comment: "")
     }
 
     @ViewBuilder
@@ -59,20 +85,20 @@ struct LearningCardsView: View {
                 }
             }
             HStack {
-                Button("Save") { Task { await learning.saveCard(card.id) } }
+                Button(saveLabel(card.item)) { Task { await learning.saveCard(card.id) } }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("voice.learning.save")
                 Button("Not now") { learning.dismissCard(card.id) }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("voice.learning.notNow")
             }
-            Button("Never this") { Task { await learning.neverCard(card.id) } }
+            Button(neverLabel(card.item)) { Task { await learning.neverCard(card.id) } }
                 .font(.footnote)
                 .accessibilityIdentifier("voice.learning.never")
         case .saving:
             ProgressView().frame(maxWidth: .infinity)
         case .saved:
-            Label("Saved. You can change or remove it in Settings, What I've learned.", systemImage: "checkmark.circle.fill")
+            Label(savedText(card.item), systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Theme.confirmed)
             Button("OK") { learning.dismissCard(card.id) }
                 .buttonStyle(SecondaryButtonStyle())

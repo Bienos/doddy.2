@@ -234,6 +234,9 @@ extension TimerBanners {
             }
             return
         }
+        // A routine's reminder (LEARNING_LOOP.md §14) just opens Doddy; nothing runs. The person asks for the routine and
+        // each step shows its card first.
+        if RoutineReminder.isReminder(notificationID: requestID) { return }
         // A birthday (ADR-288) just opens Doddy; nothing else happens.
         if Birthdays.isBirthday(notificationID: requestID) { return }
         // The weekly plan (ADR-651) opens its screen.

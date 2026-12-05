@@ -27,6 +27,8 @@ final class LearningStore {
     private let service: LearningService?
     private(set) var facts: [LearnedFact] = []
     private(set) var procedures: [Procedure] = []
+    /// Routines offered on a schedule, every status, newest first (LEARNING_LOOP.md §14).
+    private(set) var arrangements: [RoutineArrangement] = []
     private(set) var metrics: LearningMetrics = .empty
     private(set) var cards: [LearningCard] = []
     private(set) var exportText: String?
@@ -66,7 +68,24 @@ final class LearningStore {
     var confirmedProcedures: [Procedure] { procedures.filter { $0.status == .confirmed } }
     var retiredProcedures: [Procedure] { procedures.filter { $0.status == .retired } }
     var pendingProcedures: [Procedure] { procedures.filter { $0.status == .proposed } }
-    var hasAnything: Bool { !facts.isEmpty || !procedures.isEmpty }
+    var hasAnything: Bool { !facts.isEmpty || !procedures.isEmpty || !arrangements.isEmpty }
+
+    /// Accepted, unexpired, not stopped, and the routine is still the one offered: these remind.
+    var activeArrangements: [RoutineArrangement] {
+        let now = Date()
+        return arrangements.filter { arrangement in
+            arrangement.isActive(at: now, procedure: procedures.first { $0.id == arrangement.procedureID })
+        }
+    }
+    /// Offers not answered yet (a card's "Not now"); after seven days they count as "No thanks".
+    var pendingOffers: [RoutineOffer] {
+        arrangements.filter { $0.status == .offered }.compactMap { arrangement in
+            procedures.first { $0.id == arrangement.procedureID }.map { RoutineOffer(arrangement: arrangement, procedure: $0) }
+        }
+    }
+    func routine(for arrangement: RoutineArrangement) -> Procedure? {
+        procedures.first { $0.id == arrangement.procedureID }
+    }
 
     // MARK: Recording from "What Doddy did"
 
@@ -126,7 +145,9 @@ final class LearningStore {
             try await service.housekeeping()
             facts = try await service.facts.list(status: nil)
             procedures = try await service.procedures.list(status: nil)
+            arrangements = try await service.routineArrangements()
             metrics = try await service.metrics()
+            await syncRoutineReminders(service)
             exportText = try await buildExport(service)
             problem = nil
         } catch {
@@ -142,9 +163,20 @@ final class LearningStore {
             "facts": try object(try await service.facts.export()),
             "procedures": try object(try await service.procedures.export()),
             "outcomeEvents": try object(try await service.outcomes.export()),
+            "routineArrangements": try object(try await service.arrangements?.export() ?? Data("[]".utf8)),
         ]
         let data = try JSONSerialization.data(withJSONObject: wrapper, options: [.sortedKeys, .prettyPrinted])
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The iPhone's routine reminders follow the store: only active arrangements, only with learning on and connections
+    /// not paused, each a dated notification before the expiry. Revoked, expired, declined and changed ones are taken
+    /// off. `askPermission` only right after the person said yes to an offer.
+    private func syncRoutineReminders(_ service: LearningService, askPermission: Bool = false) async {
+        guard let reminders = try? await service.routineReminders(
+            learningOn: Self.learningOn, connectionsPaused: Self.connectionsPaused, language: NotificationLanguage.current)
+        else { return }
+        await RoutineReminderScheduler.sync(reminders, askPermission: askPermission)
     }
 
     // MARK: After a conversation
@@ -178,6 +210,7 @@ final class LearningStore {
             _ = try await service.confirm(cards[index].item)
             if let again = cards.firstIndex(where: { $0.id == id }) { cards[again].state = .saved }
             await reload()
+            if case .routineOffer = cards.first(where: { $0.id == id })?.item { await syncRoutineReminders(service, askPermission: true) }
         } catch {
             if let again = cards.firstIndex(where: { $0.id == id }) { cards[again].state = .failed(UserFacingError.message(for: error)) }
         }
@@ -229,6 +262,14 @@ final class LearningStore {
     func delete(fact: LearnedFact) async { await run { try await $0.facts.delete(id: fact.id) } }
     func delete(procedure: Procedure) async { await run { try await $0.procedures.delete(id: procedure.id) } }
     func bringBack(procedure: Procedure) async { await run { _ = try await $0.procedures.revive(id: procedure.id) } }
+    /// An offer answered in Settings: yes for 30 days, or "No thanks" (a long cool-off).
+    func accept(offer: RoutineOffer) async {
+        await run { _ = try await $0.confirm(.routineOffer(offer)) }
+        if let service { await syncRoutineReminders(service, askPermission: true) }
+    }
+    func decline(offer: RoutineOffer) async { await run { try await $0.reject(.routineOffer(offer)) } }
+    /// One tap: stopped now and read back; `reload` then takes its reminders off the iPhone.
+    func stop(arrangement: RoutineArrangement) async { await run { _ = try await $0.revokeRoutine(id: arrangement.id) } }
 
     private func run(_ change: (LearningService) async throws -> Void) async {
         guard let service else { return }
