@@ -19,6 +19,7 @@ import { shortlist } from "../src/news/rank.js";
 import type { FeedSource } from "../src/news/sources.js";
 import { reserveWriter } from "../src/news/usage.js";
 import type { DigestLine, DigestWriter, WriterInput } from "../src/news/writer.js";
+import { configureGate, DEFAULT_ROUTINE_PUSHES_PER_DAY } from "../src/proactiveGate.js";
 import { dbSkip, FakePush, freshDb, testApp, testCipher } from "./helpers.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -283,10 +284,32 @@ describe("radar against real Postgres", { skip: dbSkip }, () => {
       new Date(T0.getTime() - 3_600_000));
     await dueNow();
     const c = ctx({ quietHours: noQuiet });
-    await runRadarPass(c);
+    // The radar's own cap holds under any budget of the gate (proactiveGate.ts); here the budget is raised past it.
+    configureGate({ routinePushesPerDay: 100, hardCapPerDay: 100 });
+    try {
+      await runRadarPass(c);
+    } finally {
+      configureGate({ routinePushesPerDay: DEFAULT_ROUTINE_PUSHES_PER_DAY, hardCapPerDay: Number.POSITIVE_INFINITY });
+    }
     assert.equal(await radarPushes(accountId), PUSHES_PER_DAY);
     const appOnly = await db.query("SELECT count(*)::int AS n FROM radar_hits WHERE account_id = $1 AND told_by = 'app'", [accountId]);
     assert.equal(appOnly.rows[0].n, 2);
+  });
+
+  test("by default the gate lets two \"as it happens\" stories a day interrupt; the rest wait for the brief", async () => {
+    const { accountId } = await user();
+    const words = Array.from({ length: 4 }, (_, i) => `gate${i}y`);
+    feeds.feeds.set(OWN, words.map((w, i) => story(`News about ${w}`, `https://blog.example.com/g${i}`, "x", 0.1)));
+    await saveAlerts(db, accountId, body(words.map((w) => ({ followKey: `feed:${w}`, label: w, feedUrl: OWN, keywords: [], alertWords: [w], mode: "instant" as const }))),
+      new Date(T0.getTime() - 3_600_000));
+    await dueNow();
+    const counts = await runRadarPass(ctx({ quietHours: noQuiet }));
+    assert.equal(counts.held_by_gate, 2, JSON.stringify(counts));
+    assert.equal(await radarPushes(accountId), DEFAULT_ROUTINE_PUSHES_PER_DAY);
+    const decisions = await db.query<{ decision: string; rule: string; n: number }>(
+      `SELECT decision, rule, count(*)::int AS n FROM proactive_decisions WHERE account_id = $1 AND reason = 'story_on_topic'
+       GROUP BY decision, rule ORDER BY decision`, [accountId]);
+    assert.deepEqual(decisions.rows, [{ decision: "brief", rule: "over_budget", n: 2 }, { decision: "push", rule: "high_value", n: 2 }]);
   });
 
   test("once a day: a summary at the person's time; AI lines only for real stories, said to be AI; late means not sent", async () => {

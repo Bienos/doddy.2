@@ -226,7 +226,7 @@ async function record(ctx: WatchContext, w: Claimed, verdict: Verdict): Promise<
 async function queuePush(c: pg.PoolClient, ctx: WatchContext, w: Claimed, kind: "triggered" | "failed", now: Date): Promise<void> {
   // A notification, or a text when none can reach the user (reachOut.ts); either way the app shows the watch when opened.
   await reachOut(c, {
-    accountId: w.account_id, source: "watch", pushKey: `watch-${kind}:${w.id}`, textKey: `watch-${kind}-text:${w.id}`,
+    accountId: w.account_id, reason: kind === "triggered" ? "price_below_limit" : "watch_stopped", pushKey: `watch-${kind}:${w.id}`, textKey: `watch-${kind}-text:${w.id}`,
     pushBody: pushText(kind, w.language), textBody: asText(pushText(kind, w.language)),
     now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { watchId: w.id }),
   });

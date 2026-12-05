@@ -161,7 +161,7 @@ async function push(c: pg.PoolClient, ctx: ErrandContext, accountId: string, id:
   // The shared rule since 30 Nov 2026 (reachOut.ts): the user's switches, their own time zone for quiet hours, and at
   // most UNASKED_TEXTS_PER_DAY unasked texts. The result always waits in the app as well.
   await reachOut(c, {
-    accountId, source: "errand", pushKey: `errand-result:${id}`, textKey: `errand-result-text:${id}`,
+    accountId, reason: kind === "done" ? "task_done" : "task_failed", pushKey: `errand-result:${id}`, textKey: `errand-result-text:${id}`,
     pushBody: pushText(kind, language), textBody: language === "pl" ? TEXT_FALLBACK[kind].pl : TEXT_FALLBACK[kind].en,
     now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { errandId: id }),
   });

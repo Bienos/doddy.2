@@ -14,6 +14,7 @@ import { MORNING_CALL_EARLIEST, MORNING_CALL_LATEST } from "../src/morningCalls.
 import { callOpening, numberLanguage, OUTBOUND_DAILY_LIMIT, OUTBOUND_HOURLY_LIMIT } from "../src/calls.js";
 import { DEFAULT_ABUSE_LIMITS, DEFAULT_UNASKED_PUSHES_PER_DAY, MORNING_CALLS_MAX_PER_SERVER_DEFAULT } from "../src/config.js";
 import { UNASKED_TEXTS_PER_DAY } from "../src/reachOut.js";
+import { DECISION_KEEP_DAYS, DEFAULT_ROUTINE_PUSHES_PER_DAY, PUSH_AT, SILENT_BELOW } from "../src/proactiveGate.js";
 import { DEFAULT_ALLOWED_COUNTRY_CODES } from "../src/phoneCountries.js";
 import { TEXT_MAX_LENGTH } from "../src/routes/texts.js";
 import { CONTACT_TEXTS_PER_DAY } from "../src/contactTexts.js";
@@ -258,6 +259,9 @@ test("the contact policy in doddy_rules.yaml matches what the server enforces", 
   // Doddy reaching the user on his own (src/reachOut.ts).
   assert.deepEqual([value("unasked_pushes_per_account_day_default"), value("unasked_texts_per_account_day")].map(Number),
     [DEFAULT_UNASKED_PUSHES_PER_DAY, UNASKED_TEXTS_PER_DAY]);
+  // The gate for unasked items (src/proactiveGate.ts).
+  assert.deepEqual(["proactive_routine_pushes_per_account_day_default", "proactive_push_score_at_least", "proactive_silent_below_score",
+    "proactive_decisions_kept_days"].map((k) => Number(value(k))), [DEFAULT_ROUTINE_PUSHES_PER_DAY, PUSH_AT, SILENT_BELOW, DECISION_KEEP_DAYS]);
   assert.doesNotMatch(block, /\+\d{6,}/, "no phone number in the rules file");
 });
 

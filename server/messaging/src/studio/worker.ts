@@ -140,9 +140,12 @@ export async function runClaimed(ctx: StudioContext, e: Claimed, shutdown?: Abor
   await finish(ctx, e, outcome);
 }
 
+/** The gate's reason code for each push (proactiveGate.ts). */
+const STUDIO_REASON = { ready: "item_ready", needs_look: "item_needs_look", failed: "item_failed" } as const satisfies Record<keyof typeof PUSH_TEXT, string>;
+
 async function push(c: pg.PoolClient, ctx: StudioContext, accountId: string, id: string, kind: keyof typeof PUSH_TEXT, language: string, now: Date) {
   await reachOut(c, {
-    accountId, source: "studio", pushKey: `studio-result:${id}`, textKey: `studio-result-text:${id}`,
+    accountId, reason: STUDIO_REASON[kind], pushKey: `studio-result:${id}`, textKey: `studio-result-text:${id}`,
     pushBody: pushText(kind, language), textBody: asText(pushText(kind, language)),
     now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: (m) => ctx.log(m, { itemId: id }),
   });

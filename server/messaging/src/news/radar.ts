@@ -17,6 +17,7 @@ import { isValidTimeZone, nextRunAt } from "./schedule.js";
 import { reserveWriter } from "./usage.js";
 import { shorten, validateLines } from "./writer.js";
 import { reachOutSettings } from "../reachOut.js";
+import { admit, candidate, logDecision, settle } from "../proactiveGate.js";
 
 // On my radar alerts (owner, 10 Nov 2026; decision 2026-11-10-radar-alerts). A follow stays on the iPhone
 // unless the person turns on "Let Doddy's server check this for you" for it; then the server keeps that one
@@ -311,19 +312,38 @@ async function pushesLastDay(c: pg.PoolClient, accountId: string, now: Date): Pr
 }
 
 /** Queues one push, or says why it can't: no sender on this server, no device, the day's cap, or no encryption key in production. */
-async function queuePush(ctx: RadarContext, c: pg.PoolClient, accountId: string, body: string, key: string, now: Date): Promise<"push" | "no_push" | "cap"> {
+async function queuePush(ctx: RadarContext, c: pg.PoolClient, accountId: string, body: string, key: string, now: Date, reason: "story_on_topic" | "radar_summary"):
+  Promise<"push" | "no_push" | "cap" | "held"> {
   if (!ctx.push || !(await canPush(c, accountId))) return "no_push";
+  const cand = candidate(accountId, reason);
   // The user's "Notifications from Doddy" switch (reachOut.ts). Radar alerts are never texted: they can come several
   // times a day and would use up the unasked texts that results of the user's own tasks need.
-  if (!(await reachOutSettings(c, accountId)).push) return "no_push";
-  if (await pushesLastDay(c, accountId, now) >= PUSHES_PER_DAY) return "cap";
+  if (!(await reachOutSettings(c, accountId)).push) {
+    await logDecision(c, cand, "silent", "notifications_off", now);
+    return "no_push";
+  }
+  // The one gate for unasked items (proactiveGate.ts): an "as it happens" story may interrupt within the day's small
+  // budget for routine items; past it the stories wait for the brief.
+  const gate = await admit(c, cand);
+  if (gate.decision !== "now") {
+    await settle(c, gate, gate.decision === "silent" ? "silent" : "brief", now);
+    return "held";
+  }
+  if (await pushesLastDay(c, accountId, now) >= PUSHES_PER_DAY) {
+    await settle(c, gate, "waits", now, "daily_cap");
+    return "cap";
+  }
   try {
     await enqueue(c, accountId, ["push"], body, now, key, { cipher: ctx.cipher });
-    return "push";
   } catch (err) {
-    if (err instanceof EncryptionNotConfigured) return "no_push";
+    if (err instanceof EncryptionNotConfigured) {
+      await settle(c, gate, "waits", now, "no_channel");
+      return "no_push";
+    }
     throw err;
   }
+  await settle(c, gate, "push", now);
+  return "push";
 }
 
 /** As it happens: one push for the alert's fresh untold stories, outside quiet hours. Older ones go to the app list. */
@@ -337,9 +357,9 @@ async function tellInstant(ctx: RadarContext, alert: Claimed, now: Date): Promis
     if (fresh.length === 0) return "app_only";
     // Inside quiet hours the stories wait; past PUSH_FRESH_MS they are listed in the app only.
     if (inQuietHours(now, alert.time_zone, ctx.quietHours ?? QUIET_HOURS_DEFAULT)) return "held_quiet_hours";
-    const outcome = await queuePush(ctx, c, alert.account_id, instantBody(alert.label, fresh, alert.language), `radar:${alert.id}:${fresh[0]!.id}`, now);
+    const outcome = await queuePush(ctx, c, alert.account_id, instantBody(alert.label, fresh, alert.language), `radar:${alert.id}:${fresh[0]!.id}`, now, "story_on_topic");
     await markTold(c, fresh.map((h) => h.id), outcome === "push" ? "push" : "app", now);
-    return outcome === "push" ? "pushed" : outcome === "cap" ? "over_cap" : "app_only";
+    return outcome === "push" ? "pushed" : outcome === "cap" ? "over_cap" : outcome === "held" ? "held_by_gate" : "app_only";
   });
 }
 
@@ -359,9 +379,9 @@ async function tellDaily(ctx: RadarContext, alert: Claimed, now: Date): Promise<
     const covered = waiting.filter((h) => still.has(h.id));
     if (covered.length === 0) return "nothing_new";
     const outcome = await queuePush(ctx, c, alert.account_id, dailyBody(alert.label, covered.length, lines.lines, lines.aiWritten, alert.language),
-      `radar:${alert.id}:${covered[0]!.id}`, now);
+      `radar:${alert.id}:${covered[0]!.id}`, now, "radar_summary");
     await markTold(c, covered.map((h) => h.id), outcome === "push" ? "push" : "app", now);
-    return outcome === "push" ? "summarised" : outcome === "cap" ? "over_cap" : "app_only";
+    return outcome === "push" ? "summarised" : outcome === "cap" ? "over_cap" : outcome === "held" ? "held_by_gate" : "app_only";
   });
 }
 

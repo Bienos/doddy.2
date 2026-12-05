@@ -29,6 +29,7 @@ import { normalize } from "./match.js";
 import { itemOffers, type DealsDeps, type ProductFacts } from "./service.js";
 import type { Offer, ReadChain } from "./types.js";
 import { reachOutSettings, userTimeZone } from "../reachOut.js";
+import { admit, candidate, logDecision, settle } from "../proactiveGate.js";
 
 export const ITEM_MAX = 60;
 export const MAX_PRICE_MINOR = 10_000_000;
@@ -344,18 +345,21 @@ export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<str
         if (!w) return "gone";
         // Quiet hours where the user is: the offers stay untold until a run after they end.
         if (inQuietHours(now, await userTimeZone(c, w.account_id), ctx.quietHours)) return "held_quiet_hours";
-        const { rows: hits } = await c.query<{ offer_key: Buffer }>(
-          "SELECT offer_key FROM deal_watch_hits WHERE watch_id = $1 AND told_at IS NULL ORDER BY found_at, offer_key FOR UPDATE", [watch_id]);
+        const { rows: hits } = await c.query<{ offer_key: Buffer; valid_to: string | null }>(
+          `SELECT offer_key, valid_to::text AS valid_to FROM deal_watch_hits WHERE watch_id = $1 AND told_at IS NULL
+           ORDER BY found_at, offer_key FOR UPDATE`, [watch_id]);
         if (hits.length === 0) return "nothing";
         const [first, ...rest] = hits;
-        const outcome = await queuePush(c, ctx, w.account_id, w.language, `deal-watch:${watch_id}:${first!.offer_key.toString("hex")}`, now);
+        // An offer whose last day is today is a deadline item for the gate (proactiveGate.ts).
+        const endsToday = first!.valid_to === warsawDay(now);
+        const outcome = await queuePush(c, ctx, w.account_id, w.language, `deal-watch:${watch_id}:${first!.offer_key.toString("hex")}`, now, endsToday);
         await c.query("UPDATE deal_watch_hits SET told_at = $3, told_by = $4 WHERE watch_id = $1 AND offer_key = $2",
           [watch_id, first!.offer_key, now, outcome === "push" ? "push" : "app"]);
         if (rest.length) {
           await c.query("UPDATE deal_watch_hits SET told_at = $3, told_by = 'app' WHERE watch_id = $1 AND offer_key = ANY($2::bytea[])",
             [watch_id, rest.map((h) => h.offer_key), now]);
         }
-        return outcome === "push" ? "pushed" : outcome === "cap" ? "over_cap" : "app_only";
+        return outcome === "push" ? "pushed" : outcome === "cap" ? "over_cap" : outcome === "held" ? "held_by_gate" : "app_only";
       }));
     } catch (err) {
       add("failed");
@@ -365,19 +369,36 @@ export async function tellDealWatches(ctx: DealWatchContext): Promise<Record<str
   return counts;
 }
 
-async function queuePush(c: pg.PoolClient, ctx: DealWatchContext, accountId: string, language: "pl" | "en", key: string, now: Date):
-  Promise<"push" | "no_push" | "cap"> {
+async function queuePush(c: pg.PoolClient, ctx: DealWatchContext, accountId: string, language: "pl" | "en", key: string, now: Date,
+  endsToday: boolean): Promise<"push" | "no_push" | "cap" | "held"> {
   if (!ctx.push || !(await canPush(c, accountId))) return "no_push";
+  const cand = candidate(accountId, "deal_found", { deadline: endsToday });
   // The user's "Notifications from Doddy" switch (reachOut.ts); deal alerts are never texted, like radar alerts.
-  if (!(await reachOutSettings(c, accountId)).push) return "no_push";
-  if (await pushesLastDay(c, accountId, now) >= ctx.settings.pushesPerDay) return "cap";
+  if (!(await reachOutSettings(c, accountId)).push) {
+    await logDecision(c, cand, "silent", "notifications_off", now);
+    return "no_push";
+  }
+  // The one gate for unasked items (proactiveGate.ts): an offer ending today may interrupt; the rest waits for the brief.
+  const gate = await admit(c, cand);
+  if (gate.decision !== "now") {
+    await settle(c, gate, gate.decision === "silent" ? "silent" : "brief", now);
+    return "held";
+  }
+  if (await pushesLastDay(c, accountId, now) >= ctx.settings.pushesPerDay) {
+    await settle(c, gate, "waits", now, "daily_cap");
+    return "cap";
+  }
   try {
     await enqueue(c, accountId, ["push"], pushText(language), now, key, { cipher: ctx.cipher });
-    return "push";
   } catch (err) {
-    if (err instanceof EncryptionNotConfigured) return "no_push";
+    if (err instanceof EncryptionNotConfigured) {
+      await settle(c, gate, "waits", now, "no_channel");
+      return "no_push";
+    }
     throw err;
   }
+  await settle(c, gate, "push", now);
+  return "push";
 }
 
 /** Deletes ended watches (with what they found) and found offers a month past their last day. Counts only. */

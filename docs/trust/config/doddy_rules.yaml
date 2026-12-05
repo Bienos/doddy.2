@@ -279,6 +279,13 @@ contact_policy:
   # server/messaging/src/reachOut.ts): per account per UTC day; test/unit.test.ts checks these values.
   unasked_pushes_per_account_day_default: 10
   unasked_texts_per_account_day: 3
+  # The gate for unasked items (server/messaging/src/proactiveGate.ts; DOD-10): results the user waits for and deadline
+  # items may interrupt; routine ones only with a high score, within this budget per account per UTC day (never above
+  # the line above); the rest wait in the app for the daily brief. Each decision is logged with codes only, 30 days.
+  proactive_routine_pushes_per_account_day_default: 2
+  proactive_push_score_at_least: 60
+  proactive_silent_below_score: 20
+  proactive_decisions_kept_days: 30
   quiet_hours_default:
     start: "21:00"
     end: "08:00"

@@ -168,7 +168,7 @@ async function finish(db: Db, id: string, state: "notified" | "gone", now: Date)
 /** One push with a fixed sentence, never a file name or any words of the file; dropped if no device can receive it. */
 async function notify(ctx: FileWatchContext, c: pg.PoolClient, row: WatchRow, kind: "ready" | "failed", now: Date) {
   await reachOut(c, {
-    accountId: row.account_id, source: "file_watch", pushKey: `file-watch:${row.id}`, textKey: `file-watch-text:${row.id}`,
+    accountId: row.account_id, reason: kind === "ready" ? "file_ready" : "file_failed", pushKey: `file-watch:${row.id}`, textKey: `file-watch-text:${row.id}`,
     pushBody: pushText(kind, row.language), textBody: asText(pushText(kind, row.language)),
     now, cipher: ctx.cipher, pushConfigured: !!ctx.push,
   });

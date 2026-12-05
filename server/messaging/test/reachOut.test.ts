@@ -48,7 +48,7 @@ describe("Doddy reaches the user", { skip: dbSkip }, () => {
   const message = (accountId: string, over: Partial<ReachOutMessage> = {}): ReachOutMessage => {
     const n = ++events;
     return {
-      accountId, source: "errand", pushKey: `test-result:${n}`, textKey: `test-result-text:${n}`,
+      accountId, reason: "task_done", pushKey: `test-result:${n}`, textKey: `test-result-text:${n}`,
       pushBody: "Gotowe. Wynik czeka w Wiadomościach.", textBody: "Doddy: gotowe. Wynik czeka w Wiadomościach w aplikacji.",
       now: new Date("2026-12-01T11:00:00Z"), cipher: testCipher, pushConfigured: true, ...over,
     };
@@ -153,7 +153,7 @@ describe("Doddy reaches the user", { skip: dbSkip }, () => {
     const noConsent = await user();
     assert.equal(await reachOut(db, message(noConsent.accountId)), "waits");
     const pushOnly = await user({ texts: true });
-    assert.equal(await reachOut(db, message(pushOnly.accountId, { source: "radar", pushOnly: true })), "waits");
+    assert.equal(await reachOut(db, message(pushOnly.accountId, { reason: "story_on_topic", deadline: true, pushOnly: true })), "waits");
     // A server without push set up can't notify anyone, so a text stands in.
     const noApns = await user({ push: true, texts: true });
     assert.equal(await reachOut(db, message(noApns.accountId, { pushConfigured: false })), "text");

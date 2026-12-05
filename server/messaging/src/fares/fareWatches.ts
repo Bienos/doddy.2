@@ -40,6 +40,8 @@ export const KEEP_OBSERVATIONS_DAYS = 45;
 /** Watches checked per claim; a pass claims again until nothing is due. */
 const BATCH = 10;
 const DAY_MS = 86_400_000;
+/** A flight leaving sooner than this is a deadline item for the gate (proactiveGate.ts): it may interrupt. */
+export const FARE_DEADLINE_MS = 2 * DAY_MS;
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -440,8 +442,11 @@ export async function tellFareWatches(ctx: FareWatchContext): Promise<Record<str
         if (!route || !details) { await mark([best!.id], "app"); return "unreadable"; }
         if (await messagesLastDay(c, w.account_id, now) >= ctx.settings.pushesPerDay) { await mark([best!.id], "app"); return "over_cap"; }
         const body = dealMessage({ reason: best!.reason, language: w.language });
+        // A flight leaving within two days is worth nothing later: the gate may let it interrupt (proactiveGate.ts).
+        const departs = Date.parse(details.departs);
         const result = await reachOut(c, {
-          accountId: w.account_id, source: "fare_watch", pushKey: `fare-watch:${best!.id}`, textKey: `fare-watch-text:${best!.id}`,
+          accountId: w.account_id, reason: best!.reason === "limit" ? "fare_below_limit" : "fare_below_typical",
+          deadline: Number.isFinite(departs) && departs - now.getTime() < FARE_DEADLINE_MS, pushKey: `fare-watch:${best!.id}`, textKey: `fare-watch-text:${best!.id}`,
           pushBody: body, textBody: asText(body), now, cipher: ctx.cipher, pushConfigured: !!ctx.push, log: ctx.log,
         });
         await mark([best!.id], result === "waits" ? "app" : result);

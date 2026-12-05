@@ -52,9 +52,10 @@ const MORNING = new Date("2026-11-13T09:00:00.000Z");
 type Row = [name: string, minor: number, opts?: { lowConfidence?: boolean }];
 
 /** One chain's snapshot: one leaflet page whose reader read these products (test data, not real prices). */
-function snapshot(chain: ReadChain, rows: Row[], scannedAt = MORNING): ChainSnapshot {
+/** `validTo`: the leaflet's last day; an offer whose last day is the day it is told may interrupt (proactiveGate.ts). */
+function snapshot(chain: ReadChain, rows: Row[], scannedAt = MORNING, validTo = "2026-11-30"): ChainSnapshot {
   const leaflet: LeafletRead = {
-    leaflet: { title: "Gazetka", url: `https://${chain}.example/gazetka`, validFrom: "2026-11-10", validTo: "2026-11-30" },
+    leaflet: { title: "Gazetka", url: `https://${chain}.example/gazetka`, validFrom: "2026-11-10", validTo },
     products: [], pages: [{ number: 1, imageUrl: `https://img.example/${chain}/1.png`, url: `https://${chain}.example/gazetka#1` }], strategy: "all",
   };
   const products: ReadProduct[] = rows.map(([name, minor, o]) => ({ name, price: { minor, currency: "PLN" }, conditions: [], lowConfidence: !!o?.lowConfidence }));
@@ -200,7 +201,7 @@ describe("deal watches", { skip: dbSkip }, () => {
     const w = await world();
     const made = await w.watch({ item: "masło", maxPriceMinor: 500, language: "pl" });
     w.advance(HOUR);
-    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now));
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now, "2026-11-13"));
     const counts = await checkDealWatches(w.ctx, ["lidl"]);
     assert.deepEqual(counts, { checked: 1, new_offers: 1, told: 1 });
     const keys = await w.pushes();
@@ -243,15 +244,33 @@ describe("deal watches", { skip: dbSkip }, () => {
     const made = await w.watch({ item: "Pampers", language: "pl" });
     assert.deepEqual(made.offers, []);
     w.advance(25 * HOUR);
-    w.catalog.set(snapshot("biedronka", [["Pieluchy Dada Extra Soft 4", 3999], ["Pampers Active Baby 4, 76 szt.", 6999]], w.clock.now));
+    w.catalog.set(snapshot("biedronka", [["Pieluchy Dada Extra Soft 4", 3999], ["Pampers Active Baby 4, 76 szt.", 6999]], w.clock.now, "2026-11-14"));
     assert.deepEqual(await checkDealWatches(w.ctx, ["biedronka"]), { checked: 1, new_offers: 1, told: 1 });
+  });
+
+  test("an offer that doesn't end today is held by the gate for the brief: no push, shown in the app, logged without content", async () => {
+    const w = await world();
+    await w.watch({ item: "masło", maxPriceMinor: 500, language: "pl" });
+    w.advance(HOUR);
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now)); // valid to 30 Nov
+    assert.deepEqual(await checkDealWatches(w.ctx, ["lidl"]), { checked: 1, new_offers: 1 });
+    assert.deepEqual(await tellDealWatches(w.ctx), {}, "told once: nothing is left untold");
+    assert.deepEqual(await w.pushes(), []);
+    const { rows: hits } = await db.query("SELECT told_by FROM deal_watch_hits WHERE account_id = $1 AND told_at IS NOT NULL AND found_at > $2",
+      [w.me.accountId, MORNING]);
+    assert.deepEqual(hits, [{ told_by: "app" }]);
+    const { rows } = await db.query("SELECT * FROM proactive_decisions WHERE account_id = $1", [w.me.accountId]);
+    assert.equal(rows.length, 1);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ["account_id", "created_at", "decision", "id", "reason", "rule", "score", "source", "urgency"]);
+    assert.deepEqual([rows[0].source, rows[0].reason, rows[0].urgency, rows[0].decision, rows[0].rule], ["deal_watch", "deal_found", "routine", "brief", "routine"]);
+    assert.equal(rows[0].created_at.getTime(), w.clock.now.getTime());
   });
 
   test("several new offers at once: one push for the watch, the rest shown in the app", async () => {
     const w = await world();
     await w.watch({ item: "kawa", language: "pl" });
     w.advance(HOUR);
-    w.catalog.set(snapshot("biedronka", [["Kawa mielona Jacobs 500 g", 2499], ["Lavazza Qualità Rossa 250 g", 1999]], w.clock.now));
+    w.catalog.set(snapshot("biedronka", [["Kawa mielona Jacobs 500 g", 2499], ["Lavazza Qualità Rossa 250 g", 1999]], w.clock.now, "2026-11-13"));
     assert.deepEqual(await checkDealWatches(w.ctx, ["biedronka"]), { checked: 1, new_offers: 2, told: 1 });
     const { rows } = await db.query("SELECT told_by, count(*)::int AS n FROM deal_watch_hits GROUP BY told_by ORDER BY told_by");
     assert.deepEqual(rows, [{ told_by: "app", n: 1 }, { told_by: "push", n: 1 }]);
@@ -261,7 +280,7 @@ describe("deal watches", { skip: dbSkip }, () => {
     const w = await world();
     await w.watch({ item: "masło", language: "pl" });
     w.clock.now = new Date("2026-11-13T21:30:00.000Z"); // 22:30 in Warsaw
-    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now));
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now, "2026-11-14"));
     assert.deepEqual(await checkDealWatches(w.ctx, ["lidl"]), { checked: 1, new_offers: 1 });
     assert.deepEqual(await w.pushes(), []);
     w.clock.now = new Date("2026-11-14T07:15:00.000Z"); // 08:15
@@ -289,7 +308,8 @@ describe("deal watches", { skip: dbSkip }, () => {
     await w.watch({ item: "masło", language: "pl" }, ny.h);
     // 22:30 in Warsaw (quiet), 16:30 in New York (not): only the New York user is told now.
     w.clock.now = new Date("2026-11-13T21:30:00.000Z");
-    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now));
+    // The offer ends on the day it is told (Warsaw's day, as leaflets count it), so the gate lets it interrupt.
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now, "2026-11-13"));
     assert.deepEqual(await checkDealWatches(w.ctx, ["lidl"]), { checked: 2, new_offers: 2, told: 1 });
     const owners = async () => (await db.query<{ account_id: string }>(
       "SELECT account_id FROM outbound_messages WHERE idempotency_key LIKE 'deal-watch:%' ORDER BY created_at")).rows.map((r) => r.account_id);
@@ -297,7 +317,8 @@ describe("deal watches", { skip: dbSkip }, () => {
     // 04:00 in Warsaw is 22:00 in New York: the Warsaw user is still in quiet hours, the New York user now is too.
     w.clock.now = new Date("2026-11-14T03:00:00.000Z");
     assert.deepEqual(await tellDealWatches(w.ctx), { held_quiet_hours: 1 });
-    // 08:15 in Warsaw: the held offer is told.
+    // 08:15 in Warsaw: the held offer is told (its last day moved to today, so it still may interrupt).
+    await db.query("UPDATE deal_watch_hits SET valid_to = '2026-11-14' WHERE account_id = $1", [w.me.accountId]);
     w.clock.now = new Date("2026-11-14T07:15:00.000Z");
     assert.deepEqual(await tellDealWatches(w.ctx), { pushed: 1 });
     assert.deepEqual(await owners(), [ny.accountId, w.me.accountId]);
@@ -308,7 +329,7 @@ describe("deal watches", { skip: dbSkip }, () => {
     await w.watch({ item: "masło", language: "pl" });
     await w.watch({ item: "mleko", language: "pl" });
     w.advance(HOUR);
-    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479], ["Mleko 2% 1 l", 299]], w.clock.now));
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479], ["Mleko 2% 1 l", 299]], w.clock.now, "2026-11-13"));
     const counts = await checkDealWatches(w.ctx, ["lidl"]);
     assert.equal(counts.told, 1);
     assert.equal((await w.pushes()).length, 1);
