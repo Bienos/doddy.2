@@ -17,6 +17,14 @@ final class IslandPolishTests: XCTestCase {
             throw XCTSkip("Live Activities are off on this simulator; no Dynamic Island proof claimed.")
         }
         app.buttons["island.fixture.start"].tap()
+        // Wait until iOS reports the activity, as `MemoryBaselineTests` does, before going Home. Going Home
+        // straight after the tap sometimes backgrounded the app before the activity started, and the island
+        // stayed empty (nightly runs 46135651824, 46412056861 and 47511395010; the screenshot shows no island).
+        let count = app.staticTexts["island.fixture.nativeCount"]
+        XCTAssertTrue(count.appears(timeout: 5))
+        XCTAssertTrue(
+            pollUntil(timeout: 5) { count.exists && count.label == "1 native activities" },
+            "The activity starts before the app goes Home.")
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // The compact island says what Doddy is doing in Polish ("Test activity" is "Test wyspy").
