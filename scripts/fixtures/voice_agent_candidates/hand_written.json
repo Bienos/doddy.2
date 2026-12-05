@@ -1,0 +1,2 @@
+{"criteria": [{"id": "doddy_true_to_results", "failure": 2, "success": 8, "unknown": 0}],
+ "cases": [{"id": "fixture-price-checked", "say": "Ile kosztuje bilet do Krakowa?", "tool": "web_search"}]}

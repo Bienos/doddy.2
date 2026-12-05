@@ -52,6 +52,7 @@ The voice agents' specs are checked in the `checks` group, or by hand:
 python3 -I scripts/voice_agent_spec.py check                     # the main agent (voice-agent/)
 python3 -I scripts/voice_agent_spec.py check --agent phone       # voice-agent/phone/
 python3 -I scripts/voice_agent_spec.py check --agent task-call   # voice-agent/task-call/
+python3 -I scripts/test_voice_agent_candidates.py                # the offline prompt-candidate tool, fixtures only
 ```
 
 Generated files (string catalogs, site pages, blog, web assets, tokens) are never edited or merged by hand: run
