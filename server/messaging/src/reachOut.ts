@@ -3,7 +3,8 @@
 // ready, or something he follows changes (a price, a leaflet deal, a story on the radar). One rule for all of them:
 //   1. A notification, when the user's "Notifications from Doddy" switch is on and an iPhone of theirs can get one,
 //      within the unasked notifications per account per UTC day (UNASKED_PUSHES_DAILY_PER_ACCOUNT). In quiet hours where
-//      the user is, it is queued for the moment they end, so it is held, not lost.
+//      the user is, it is queued for the moment they end, so it is held, not lost; if they switch notifications off
+//      meanwhile, it is not sent.
 //   2. Otherwise a text to the user's own verified number, only when a notification can't reach them at all (never
 //      because they switched notifications off or used up the day's notifications), their "Texts when a notification
 //      can't reach me" switch is on, they gave Texts from Doddy consent and haven't sent STOP, it isn't quiet hours where
@@ -14,7 +15,7 @@ import type pg from "pg";
 import { DEFAULT_UNASKED_PUSHES_PER_DAY } from "./config.js";
 import { returnCounter, takeCounter } from "./dailyCounters.js";
 import { sha256, type TextCipher } from "./crypto.js";
-import { canPush, enqueue, smsNumber, SmsDailyLimit } from "./outbox.js";
+import { canPush, enqueue, HELD_QUIET_HOURS, smsNumber, SmsDailyLimit } from "./outbox.js";
 import { DEFAULT_TIME_ZONE, inQuietHours, isValidTimeZone, QUIET_HOURS_DEFAULT, quietHoursEnd, type QuietHours } from "./quietHours.js";
 
 type Queryable = pg.Pool | pg.PoolClient;
@@ -82,7 +83,8 @@ export const asText = (pushBody: string): string => `Doddy: ${pushBody}`;
 
 /**
  * What was done:
- * - "push": a notification is queued, to go now, or in the user's quiet hours when they end (held, not lost);
+ * - "push": a notification is queued, to go now, or in the user's quiet hours when they end (held, not lost, unless
+ *   the user switches notifications off before then);
  * - "text": a text is queued;
  * - "waits": nothing was sent (switched off, the day's unasked notifications or texts used up, quiet hours for a text,
  *   no way to reach the user): the result waits in the app.
@@ -109,7 +111,9 @@ export async function reachOut(c: Queryable, m: ReachOutMessage): Promise<ReachO
     }
     const sendAt = quietHoursEnd(m.now, await userTimeZone(c, m.accountId), limits.quietHours);
     try {
-      await enqueue(c, m.accountId, ["push"], m.pushBody, sendAt, m.pushKey, { cipher: m.cipher });
+      // A held notification is checked against the user's switch again when it is due (outbox.ts, sendPush).
+      await enqueue(c, m.accountId, ["push"], m.pushBody, sendAt, m.pushKey,
+        { cipher: m.cipher, held: sendAt > m.now ? HELD_QUIET_HOURS : undefined });
     } catch (err) {
       if (!seen) await returnCounter(c, "reach_out_text_account", key).catch(() => {});
       throw err;

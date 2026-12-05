@@ -12,6 +12,7 @@ import { isAllowedNumber } from "./phoneCountries.js";
 import { CONTACT_TEXTS_PER_DAY, contactOptedOut, recordContactOptOut } from "./contactTexts.js";
 import type { PushData, PushSender, SendOutcome, SmsSender } from "./providers/types.js";
 import { returnServerSlot, takeServerSlot } from "./serverUsage.js";
+import { reachOutSettings } from "./reachOut.js";
 
 export type Channel = "push" | "sms";
 
@@ -97,7 +98,15 @@ export interface EnqueueOptions {
   to?: string;
   /** Texts to contacts per account per UTC day. Default CONTACT_TEXTS_PER_DAY. */
   contactTextsPerDay?: number;
+  /**
+   * A notification Doddy sends unasked, held until quiet hours end (reachOut.ts): stored as the row's error_code, so the
+   * worker reads the user's "Notifications from Doddy" switch again when it is due and sends nothing if it is off.
+   */
+  held?: typeof HELD_QUIET_HOURS;
 }
+
+/** The error_code of a notification queued for the end of the user's quiet hours (EnqueueOptions.held). */
+export const HELD_QUIET_HOURS = "held_quiet_hours";
 
 /**
  * Inserts one row per channel. Re-sending the same idempotency key with the same payload returns
@@ -129,11 +138,12 @@ export async function enqueue(
       ({ rowCount: inserted } = await db.query(
         `INSERT INTO outbound_messages
            (id, account_id, channel, idempotency_key, body, body_ciphertext, body_key_version, send_at, state, payload_hash,
-            body_hash, approved_text, approval_hash, to_e164)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, $11, $12, $13)
+            body_hash, approved_text, approval_hash, to_e164, error_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, $11, $12, $13, $14)
          ON CONFLICT (account_id, channel, idempotency_key) DO NOTHING`,
         [id, accountId, channel, idempotencyKey, sealed ? null : body, sealed ?? null,
-          sealed ? opts.cipher!.keyVersion : null, sendAt, payloadHash, bodyHash, approval !== null, approval, to]));
+          sealed ? opts.cipher!.keyVersion : null, sendAt, payloadHash, bodyHash, approval !== null, approval, to,
+          channel === "push" ? opts.held ?? null : null]));
     } catch (err) {
       // Inside a transaction the rollback undoes the count anyway; outside one it must be given back here.
       await slots?.giveBack().catch(() => {});
@@ -191,6 +201,8 @@ interface Claimed {
   id: string; account_id: string; channel: Channel; body: string; attempts: number; approval_hash: Buffer | null; idempotency_key?: string;
   /** A text to a contact: the contact's number. Null: the account's own verified number. */
   to_e164?: string | null;
+  /** HELD_QUIET_HOURS for a notification Doddy held until quiet hours ended. */
+  error_code?: string | null;
 }
 interface ClaimedRow extends Omit<Claimed, "body"> { body: string | null; body_ciphertext: Buffer | null }
 
@@ -220,7 +232,8 @@ export async function dispatchDue(db: Db, senders: Senders, batch = 20): Promise
      UPDATE outbound_messages m
      SET state = 'sending', attempts = m.attempts + 1, updated_at = now()
      FROM due WHERE m.id = due.id
-     RETURNING m.id, m.account_id, m.channel, m.body, m.body_ciphertext, m.attempts, m.approval_hash, m.idempotency_key, m.to_e164`,
+     RETURNING m.id, m.account_id, m.channel, m.body, m.body_ciphertext, m.attempts, m.approval_hash, m.idempotency_key, m.to_e164,
+       m.error_code`,
     [batch]);
   for (const row of rows) {
     // Claimed rows wait their turn in this batch. Refresh the claim just before sending so the
@@ -283,6 +296,11 @@ async function sendPush(db: Db, sender: PushSender | undefined, msg: Claimed): P
      WHERE account_id = $1 AND apns_token IS NOT NULL AND apns_token_invalid_at IS NULL`,
     [msg.account_id]);
   if (devices.length === 0) return { kind: "cancelled", code: "push_not_enabled" };
+  // Held through the user's quiet hours: they may have switched "Notifications from Doddy" off since (reachOut.ts).
+  if (msg.error_code === HELD_QUIET_HOURS && !(await reachOutSettings(db, msg.account_id)).push) {
+    log("held notification not sent: notifications switched off", { id: msg.id });
+    return { kind: "cancelled", code: "notifications_off" };
+  }
 
   const results: SendOutcome[] = [];
   for (const d of devices) {

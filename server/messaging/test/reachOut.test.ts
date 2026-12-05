@@ -8,8 +8,9 @@ import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../src/db.js";
 import { DEFAULT_UNASKED_PUSHES_PER_DAY } from "../src/config.js";
+import { dispatchDue } from "../src/outbox.js";
 import { reachOut, type ReachOutMessage, UNASKED_TEXTS_PER_DAY } from "../src/reachOut.js";
-import { dbSkip, freshDb, testApp, testCipher } from "./helpers.js";
+import { dbSkip, FakePush, freshDb, testApp, testCipher } from "./helpers.js";
 
 describe("Doddy reaches the user", { skip: dbSkip }, () => {
   let db: Db;
@@ -94,6 +95,20 @@ describe("Doddy reaches the user", { skip: dbSkip }, () => {
     assert.equal(await reachOut(db, message(ny.accountId, { now: new Date("2026-12-02T03:00:00Z") })), "push");
     assert.equal(await reachOut(db, message(ny.accountId, { now: new Date("2026-12-01T22:30:00Z") })), "push");
     assert.deepEqual((await sendAt(ny.accountId)).sort(), ["2026-12-01T22:30:00.000Z", "2026-12-02T13:00:00.000Z"]);
+  });
+
+  test("a held notification is not sent if the user switched notifications off before quiet hours ended", async () => {
+    const off = await user({ push: true });
+    const on = await user({ push: true });
+    // 23:30 in Warsaw: both held until 08:00 on 2 Dec, which is already past on the real clock, so both are due.
+    for (const u of [off, on]) assert.equal(await reachOut(db, message(u.accountId, { now: new Date("2026-12-01T22:30:00Z") })), "push");
+    await put(off.h, { notifications: false });
+    const push = new FakePush();
+    await dispatchDue(db, { push, cipher: testCipher }, 1000);
+    const state = async (accountId: string) => (await db.query<{ state: string; error_code: string | null; body: string | null; body_ciphertext: Buffer | null }>(
+      "SELECT state, error_code, body, body_ciphertext FROM outbound_messages WHERE account_id = $1", [accountId])).rows;
+    assert.deepEqual(await state(off.accountId), [{ state: "cancelled", error_code: "notifications_off", body: null, body_ciphertext: null }]);
+    assert.deepEqual((await state(on.accountId)).map((r) => r.state), ["sent"]);
   });
 
   test(`at most ${DEFAULT_UNASKED_PUSHES_PER_DAY} unasked notifications a day; the rest waits in the app and no text stands in`, async () => {
