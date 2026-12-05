@@ -8,7 +8,8 @@ type Q = Pick<pg.PoolClient, "query"> | pg.Pool;
 
 /** `news_account`: digests the AI writer is asked to write per account (migration 030), keyed by the account's hash; and
  * article summaries (src/news/usage.ts, `reserveSummary`) under keys of their own, "summary:<hash>" and "summary:server". */
-/** `reach_out_text_account`: texts Doddy sends unasked (reachOut.ts, migration 044), keyed by the account's hash. */
+/** `reach_out_text_account`: texts Doddy sends unasked (reachOut.ts, migration 044), keyed by the account's hash; and the
+ * notifications he sends unasked under keys of their own, "push:<hash>" (no new scope, so no migration). */
 export type CounterScope = "signup_ip" | "sms_account" | "news_account" | "sms_contact_account" | "reach_out_text_account";
 
 /** The day in parameter `n` (YYYY-MM-DD, for a fixed clock) or today in UTC as the database counts it. */

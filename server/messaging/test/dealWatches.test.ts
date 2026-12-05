@@ -278,6 +278,31 @@ describe("deal watches", { skip: dbSkip }, () => {
     assert.equal((await late.pushes()).length, 1, "only the first watch's push of the morning");
   });
 
+  test("quiet hours follow the user's own zone, not Warsaw's", async () => {
+    const w = await world();
+    // Its own device: an APNs token belongs to one account at a time.
+    const ny = await w.newAccount(false);
+    const p = await w.app.inject({ method: "PUT", url: "/v1/device/push-token", headers: ny.h, payload: { token: "cd".repeat(32), environment: "production" } });
+    assert.ok(p.statusCode < 300, p.body);
+    await db.query("INSERT INTO call_settings (account_id, time_zone) VALUES ($1, 'America/New_York')", [ny.accountId]);
+    await w.watch({ item: "masło", language: "pl" });
+    await w.watch({ item: "masło", language: "pl" }, ny.h);
+    // 22:30 in Warsaw (quiet), 16:30 in New York (not): only the New York user is told now.
+    w.clock.now = new Date("2026-11-13T21:30:00.000Z");
+    w.catalog.set(snapshot("lidl", [["Masło ekstra Pilos 200 g", 479]], w.clock.now));
+    assert.deepEqual(await checkDealWatches(w.ctx, ["lidl"]), { checked: 2, new_offers: 2, told: 1 });
+    const owners = async () => (await db.query<{ account_id: string }>(
+      "SELECT account_id FROM outbound_messages WHERE idempotency_key LIKE 'deal-watch:%' ORDER BY created_at")).rows.map((r) => r.account_id);
+    assert.deepEqual(await owners(), [ny.accountId]);
+    // 04:00 in Warsaw is 22:00 in New York: the Warsaw user is still in quiet hours, the New York user now is too.
+    w.clock.now = new Date("2026-11-14T03:00:00.000Z");
+    assert.deepEqual(await tellDealWatches(w.ctx), { held_quiet_hours: 1 });
+    // 08:15 in Warsaw: the held offer is told.
+    w.clock.now = new Date("2026-11-14T07:15:00.000Z");
+    assert.deepEqual(await tellDealWatches(w.ctx), { pushed: 1 });
+    assert.deepEqual(await owners(), [ny.accountId, w.me.accountId]);
+  });
+
   test("the account's daily cap and an account with no device: shown in the app only", async () => {
     const w = await world({ settings: { pushesPerDay: 1 } });
     await w.watch({ item: "masło", language: "pl" });

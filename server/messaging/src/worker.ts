@@ -4,6 +4,7 @@ import { createPool, migrateOrExit } from "./db.js";
 import { fareWatchContext } from "./fares/fareWatches.js";
 import { fileWatchContext } from "./fileWatches.js";
 import { providersFrom, scheduledCallsFrom } from "./providers/index.js";
+import { configureReachOut } from "./reachOut.js";
 import { taskCallContext } from "./taskCalls/context.js";
 import { errandContext } from "./errands/context.js";
 import { studioContext } from "./studio/context.js";
@@ -16,6 +17,8 @@ const config = loadConfig();
 const db = createPool(config.databaseUrl);
 await migrateOrExit(db, log);
 const providers = providersFrom(config);
+// Unasked notifications per day and quiet hours for Doddy reaching the user on his own (src/reachOut.ts).
+configureReachOut({ pushesPerDay: config.unaskedPushesPerDay, quietHours: config.quietHours });
 const {
   push, sms, phoneAgentVoice, phoneAgentId, cipher, news, taskCalls, errands, studio, watches, limits, deleter, taskDeleter, deleteAfterMinutes,
 } = providers;

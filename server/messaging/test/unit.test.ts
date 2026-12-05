@@ -12,7 +12,8 @@ import { isValidTwilioSignature, TwilioClient, TwilioVoiceCaller, twilioSignatur
 import { approvalHash, callApprovalHash, textApprovalHash, deliveryApprovalHash, morningCallApprovalHash } from "../src/approval.js";
 import { MORNING_CALL_EARLIEST, MORNING_CALL_LATEST } from "../src/morningCalls.js";
 import { callOpening, numberLanguage, OUTBOUND_DAILY_LIMIT, OUTBOUND_HOURLY_LIMIT } from "../src/calls.js";
-import { DEFAULT_ABUSE_LIMITS, MORNING_CALLS_MAX_PER_SERVER_DEFAULT } from "../src/config.js";
+import { DEFAULT_ABUSE_LIMITS, DEFAULT_UNASKED_PUSHES_PER_DAY, MORNING_CALLS_MAX_PER_SERVER_DEFAULT } from "../src/config.js";
+import { UNASKED_TEXTS_PER_DAY } from "../src/reachOut.js";
 import { DEFAULT_ALLOWED_COUNTRY_CODES } from "../src/phoneCountries.js";
 import { TEXT_MAX_LENGTH } from "../src/routes/texts.js";
 import { CONTACT_TEXTS_PER_DAY } from "../src/contactTexts.js";
@@ -21,7 +22,7 @@ import { connectTwiml, sayAndHangUp, type FixedLine } from "../src/voiceTwiml.js
 import { classifySms, smsSegments } from "../src/sms.js";
 import { FIXED, INBOUND_TEXTS_PER_HOUR } from "../src/textsIn.js";
 import {
-  DEFAULT_TIME_ZONE, formatClock, inQuietHours, isValidTimeZone, localClock, parseClock, QUIET_HOURS_DEFAULT,
+  DEFAULT_TIME_ZONE, formatClock, inQuietHours, isValidTimeZone, localClock, parseClock, QUIET_HOURS_DEFAULT, quietHoursEnd,
 } from "../src/quietHours.js";
 import {
   CALL_REASON_MAX_LENGTH, capExceeded, SCHEDULED_CALL_LATE_MINUTES, SCHEDULED_CALL_MAX_DAYS, SCHEDULED_CALLS_PENDING_MAX,
@@ -247,13 +248,16 @@ test("the contact policy in doddy_rules.yaml matches what the server enforces", 
       value("call_reason_max_length")].map(Number),
     [SCHEDULED_CALL_MAX_DAYS, SCHEDULED_CALL_LATE_MINUTES, SCHEDULED_CALLS_PENDING_MAX, CALL_REASON_MAX_LENGTH]);
   assert.deepEqual([value("start"), value("end"), value("timezone_fallback"), value("applies_to"), value("scheduled_call_unknown_outcome")],
-    [`"${formatClock(QUIET_HOURS_DEFAULT.start)}"`, `"${formatClock(QUIET_HOURS_DEFAULT.end)}"`, DEFAULT_TIME_ZONE, "[scheduled_calls,radar_alert_pushes]",
+    [`"${formatClock(QUIET_HOURS_DEFAULT.start)}"`, `"${formatClock(QUIET_HOURS_DEFAULT.end)}"`, DEFAULT_TIME_ZONE, "[scheduled_calls,radar_alert_pushes,deal_watch_pushes,reach_out_messages]",
       "never_placed_again"]);
   // Morning calls (decision 2026-11-14-morning-call).
   assert.deepEqual([value("morning_call_earliest"), value("morning_call_latest")], [`"${MORNING_CALL_EARLIEST}"`, `"${MORNING_CALL_LATEST}"`]);
   assert.deepEqual([value("morning_calls_per_account"), value("morning_calls_per_server_default")].map(Number),
     [1, MORNING_CALLS_MAX_PER_SERVER_DEFAULT]);
   assert.deepEqual([value("morning_call_stop"), value("morning_call_plan")], ["one_sentence_or_one_tap_at_once", "server_held_counts_and_times_only"]);
+  // Doddy reaching the user on his own (src/reachOut.ts).
+  assert.deepEqual([value("unasked_pushes_per_account_day_default"), value("unasked_texts_per_account_day")].map(Number),
+    [DEFAULT_UNASKED_PUSHES_PER_DAY, UNASKED_TEXTS_PER_DAY]);
   assert.doesNotMatch(block, /\+\d{6,}/, "no phone number in the rules file");
 });
 
@@ -384,6 +388,21 @@ test("quiet hours follow the wall clock where the user is, across both summer-ti
   assert.equal(quiet("2026-10-19T14:00:00Z", "Europe/Warsaw"), false, "16:00 in Warsaw");
   assert.equal(quiet("2026-10-19T14:00:00Z", "Asia/Tokyo"), true, "23:00 in Tokyo");
   assert.equal(localClock(new Date("2026-10-25T06:30:00Z"), "Europe/Warsaw"), "07:30");
+});
+
+test("the end of quiet hours is the next 08:00 on the user's own clock, also across a summer-time change", () => {
+  const end = (iso: string, zone = "Europe/Warsaw") => quietHoursEnd(new Date(iso), zone).toISOString();
+  assert.equal(end("2026-12-01T11:00:00.000Z"), "2026-12-01T11:00:00.000Z", "12:00 in Warsaw: not quiet, now");
+  assert.equal(end("2026-12-01T22:30:45.500Z"), "2026-12-02T07:00:00.000Z", "23:30 CET: 08:00 CET the next morning");
+  assert.equal(end("2026-12-02T05:10:00.000Z"), "2026-12-02T07:00:00.000Z", "06:10 CET: 08:00 the same morning");
+  assert.equal(end("2026-12-01T20:00:00.000Z"), "2026-12-02T07:00:00.000Z", "21:00 CET, the first quiet minute");
+  // 2026-10-25 summer time ends in Warsaw: 08:00 that morning is 07:00 UTC, not 06:00.
+  assert.equal(end("2026-10-24T21:00:00.000Z"), "2026-10-25T07:00:00.000Z", "23:00 CEST");
+  // 2027-03-28 summer time starts: 08:00 that morning is 06:00 UTC, not 07:00.
+  assert.equal(end("2027-03-27T22:00:00.000Z"), "2027-03-28T06:00:00.000Z", "23:00 CET");
+  // Another zone, and the server's own quiet hours.
+  assert.equal(end("2026-12-02T03:00:00.000Z", "America/New_York"), "2026-12-02T13:00:00.000Z", "22:00 in New York");
+  assert.equal(quietHoursEnd(new Date("2026-12-01T13:30:00Z"), "UTC", { start: 13 * 60, end: 15 * 60 }).toISOString(), "2026-12-01T15:00:00.000Z");
 });
 
 test("quiet hours: windows that don't cross midnight, empty windows, clock text and zone names", () => {
