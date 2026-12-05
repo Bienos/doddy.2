@@ -174,6 +174,8 @@ export function providersFrom(config: Config) {
     studio,
     assistant,
     phoneRecaps,
+    // Scoring verdicts of the main voice agent (src/voiceVerdicts.ts): stored from the same webhook, ids and results only.
+    voiceVerdicts: { mainAgentId: config.mainVoiceAgentId, webhookSecret: config.elevenLabsWebhookSecret },
     deals,
     // ADR-685: CEIDG only with the owner's token; the route answers 503 registry_disabled otherwise.
     ceidg: config.ceidg ? new CeidgClient(config.ceidg) : undefined,

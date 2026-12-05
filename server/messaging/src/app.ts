@@ -45,6 +45,7 @@ import type { DealsDeps } from "./deals/service.js";
 import type { AssistantDeps } from "./assistant/deps.js";
 import type { PhoneRecapDeps } from "./phoneRecaps.js";
 import { phoneRecapRoutes } from "./routes/phoneRecaps.js";
+import type { VoiceVerdictDeps } from "./voiceVerdicts.js";
 import { watchRoutes } from "./routes/watches.js";
 import { dealWatchRoutes } from "./routes/dealWatches.js";
 import { dealWatchContextFor, type DealWatchContext } from "./deals/dealWatches.js";
@@ -136,6 +137,8 @@ export interface Deps {
   assistant?: AssistantDeps;
   /** Recaps of calls to Doddy's phone line (decision 2026-11-09-conversation-recaps, step 5). Needs `cipher` and an Anthropic key. */
   phoneRecaps?: PhoneRecapDeps;
+  /** Scoring verdicts of the main voice agent from the same post-call webhook (src/voiceVerdicts.ts): ids and results only. */
+  voiceVerdicts?: VoiceVerdictDeps;
   /** Price watches (shopping stage 2, SHOPPING_WATCH.md): settings and the polite fetcher. Needs `cipher` too. */
   watches?: WatchDeps;
   /** Deal watches against the leaflet catalog (decision 2026-11-13-leaflet-results-and-deal-watches). Needs `cipher` and the
