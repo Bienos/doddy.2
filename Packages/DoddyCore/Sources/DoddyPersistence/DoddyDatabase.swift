@@ -482,6 +482,16 @@ public final class DoddyDatabase: Sendable {
         migrator.registerMigration("v23_memories_category_index") { db in
             try db.execute(sql: "CREATE INDEX memories_category_time ON memories(category, captured_at_ms)")
         }
+        // A learned fact that a newer one changed ("I live in Berlin" after "I live in Warsaw") is retired with the newer
+        // fact's id, so Settings can show it as history ("replaced by …"). Only on a retired row; cleared if the newer
+        // fact is deleted. A nullable column: every existing row reads as before (no link).
+        migrator.registerMigration("v24_learned_fact_replaced_by") { db in
+            try db.execute(sql: """
+                ALTER TABLE learned_facts ADD COLUMN replaced_by_id TEXT
+                    REFERENCES learned_facts(id) ON DELETE SET NULL
+                    CHECK (replaced_by_id IS NULL OR status = 'retired')
+                """)
+        }
         return migrator
     }
 

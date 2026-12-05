@@ -157,6 +157,31 @@ public struct LearningService: Sendable {
         return try await procedures.retireUnused(since: current.addingTimeInterval(-Double(limits.procedureRetirementDays) * 86_400))
     }
 
+    // MARK: After a conversation
+
+    /// What the end of a conversation produced: facts kept quietly (each read back from the store) and the cards to show.
+    public struct AfterConversation: Equatable, Sendable {
+        public let kept: [LearnedFact]
+        public let cards: [LearningCardItem]
+
+        public static let nothing = AfterConversation(kept: [], cards: [])
+    }
+
+    /// The one entry point the app calls when a conversation ends. Facts take exactly one path: with learning on and
+    /// the person's own yes to quiet memory (`moment.keepsQuietly`), they are kept without a card
+    /// (`keepQuietlyAfterConversation`); otherwise at most one is offered on a card (`proposeAfterConversation`), and
+    /// nothing is saved unless they tap Save. Never both for a fact: with quiet memory on, the card path offers only
+    /// routines (decision 2026-11-14-quiet-memory: "Routine cards are unchanged"). Nothing at all with learning off or
+    /// in a private conversation.
+    public func afterConversation(suggestions: [SaveSuggestion], moment: LearningMoment) async throws -> AfterConversation {
+        guard moment.learningOn, !moment.isPrivate else { return .nothing }
+        let kept = moment.keepsQuietly
+            ? try await keepQuietlyAfterConversation(suggestions: suggestions, moment: moment)
+            : []
+        let cards = try await proposeAfterConversation(leftoverSuggestions: suggestions, moment: moment)
+        return AfterConversation(kept: kept, cards: cards)
+    }
+
     // MARK: Proposals
 
     /// After a conversation ends: at most one card. A repeated tool sequence first (rarer), else
@@ -248,14 +273,27 @@ public struct LearningService: Sendable {
     }
 
     /// The one confirmed fact `new` changes (decision 2026-11-14-changed-facts-update-the-note: where the person lives
-    /// or works, or the same words with a different number) is retired and returned, read back. Two that both fit, or
-    /// none, change nothing: nobody knows which one changed.
+    /// or works, or the same words with a different number) is retired, not deleted, with the newer fact's id, and
+    /// returned, read back: the person sees it under History as replaced, and it never reaches a conversation again.
+    /// Two that both fit, or none, change nothing: nobody knows which one changed.
     private func retireFactChanged(by new: LearnedFact) async throws -> LearnedFact? {
         let changed = try await facts.list(status: .confirmed).filter {
             $0.id != new.id && NoteUpdateMatch.isSameThing(new.value, $0.value)
         }
         guard changed.count == 1, let old = changed.first else { return nil }
-        return try await facts.retire(id: old.id)
+        return try await facts.retire(id: old.id, replacedBy: new.id)
+    }
+
+    // MARK: "Still true?"
+
+    /// The person's answer to "still true?" for a fact past its review date (design §6). Yes confirms it again from
+    /// today, so it is used again and next asked about after its kind's period; no takes it out of use, kept under
+    /// History like any retired fact. Neither is a correction of Doddy (the fact was true when it was kept), so no
+    /// outcome event is written. Only a fact that is due can be answered; the result is the row as read back.
+    public func answerReview(fact: LearnedFact, stillTrue: Bool) async throws -> LearnedFact {
+        guard let stored = try await facts.fact(id: fact.id) else { throw LearningStoreError.notFound(fact.id) }
+        guard stored.needsReview(at: now()) else { throw LearningStoreError.wrongStatus(fact.id, stored.status) }
+        return stillTrue ? try await facts.reconfirm(id: fact.id) : try await facts.retire(id: fact.id)
     }
 
     // MARK: Answers on a card, and "That's wrong"

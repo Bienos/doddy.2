@@ -8,6 +8,7 @@ import SwiftUI
 struct LearnedView: View {
     let learning: LearningStore
     @AppStorage(PreferenceKey.learningOn) private var learningOn = false
+    @AppStorage(PreferenceKey.learningKeepsQuietly) private var keepQuietly = false
     @AppStorage(PreferenceKey.shareLearnedWithVoice) private var shareWithVoice = false
     @AppStorage(ConnectionPause.preferenceKey) private var pauseAll = false
     @State private var editing: EditTarget?
@@ -24,6 +25,7 @@ struct LearnedView: View {
             pending
             reviewSection
             factsSection
+            history
             proceduresSection
             takenOff
             gaps
@@ -84,8 +86,27 @@ struct LearnedView: View {
         Section {
             Toggle("Learn from how I use Doddy", isOn: $learningOn)
                 .accessibilityIdentifier("learned.learningOn")
-            Text("When this is on, Doddy may ask after a conversation whether to remember something you said about yourself, or a routine you repeat on three different days. Each card shows the exact words and nothing is saved unless you tap Save. It's worked out on this iPhone from your own words; never for private conversations, and never passwords, card numbers, or health, religion, politics or money details.")
-                .font(.footnote).foregroundStyle(Theme.secondaryText)
+            if keepQuietly {
+                // With quiet memory on, facts are not asked about on a card, so the card sentence below would be untrue.
+                Text("When this is on, Doddy learns on this iPhone from your own words, and may ask on a card whether to save a routine you repeat on three different days. Never for private conversations.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            } else {
+                Text("When this is on, Doddy may ask after a conversation whether to remember something you said about yourself, or a routine you repeat on three different days. Each card shows the exact words and nothing is saved unless you tap Save. It's worked out on this iPhone from your own words; never for private conversations, and never passwords, card numbers, or health, religion, politics or money details.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            }
+            Toggle("Remember what I tell you about myself", isOn: $keepQuietly)
+                .disabled(!learningOn)
+                .accessibilityIdentifier("learned.keepQuietly")
+            if keepQuietly && learningOn {
+                Text("On: after a conversation, what you said about yourself is kept without a card asking first, and Doddy doesn't announce it. Each one is listed below as kept without asking, and you can delete it. A few at a time, never from private conversations, and never passwords, card numbers, or health, religion, politics or money details. Routines are still asked about on a card.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            } else if keepQuietly {
+                Text("Turn on Learn from how I use Doddy first. Until then nothing is kept.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            } else {
+                Text("Off: Doddy asks on a card before keeping anything you said about yourself.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+            }
             Toggle("Use what Doddy learned in voice conversations", isOn: $shareWithVoice)
                 .accessibilityIdentifier("learned.shareWithVoice")
             if shareWithVoice {
@@ -161,7 +182,7 @@ struct LearnedView: View {
                         HStack {
                             Button("Yes, still true") { Task { await learning.stillTrue(fact: fact) } }
                                 .buttonStyle(.borderedProminent)
-                            Button("That's wrong", role: .destructive) { Task { await learning.thatsWrong(fact: fact) } }
+                            Button("Not any more") { Task { await learning.notAnyMore(fact: fact) } }
                                 .buttonStyle(.bordered)
                         }
                     }
@@ -169,7 +190,7 @@ struct LearnedView: View {
             } header: {
                 Text("Still true?")
             } footer: {
-                Text("Doddy doesn't use these until you say they are.")
+                Text("Doddy doesn't use these until you say they are. While he may use what he learned in voice conversations, he may ask about one of them, once in a conversation; only your answer here changes it. Not any more moves it to History.")
             }
         }
     }
@@ -178,7 +199,7 @@ struct LearnedView: View {
         Section {
             if learning.confirmedFacts.isEmpty {
                 if learning.hasLoaded {
-                    Text("Nothing yet. Doddy only keeps what you confirm.")
+                    Text(keepQuietly ? "Nothing yet." : "Nothing yet. Doddy only keeps what you confirm.")
                         .foregroundStyle(Theme.secondaryText)
                         .accessibilityIdentifier("learned.factsEmpty")
                 } else {
@@ -206,7 +227,33 @@ struct LearnedView: View {
         } header: {
             Text("What Doddy knows about you")
         } footer: {
-            Text("\"That's wrong\" keeps it below, out of use, so you can see it. Delete removes it.")
+            Text("\"That's wrong\" moves it to History, out of use, so you can see it. Delete removes it.")
+        }
+    }
+
+    /// Facts out of use: replaced by a newer one, "That's wrong" or "Not any more". Read-only, never handed to the voice
+    /// service; each can be deleted for real.
+    @ViewBuilder
+    private var history: some View {
+        if !learning.retiredFacts.isEmpty {
+            Section {
+                ForEach(learning.retiredFacts) { fact in
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(fact.value).foregroundStyle(Theme.secondaryText)
+                            Text(verbatim: Self.historyDetail(fact, replacement: learning.replacement(for: fact)))
+                                .font(.footnote).foregroundStyle(Theme.secondaryText)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Delete", role: .destructive) { factToDelete = fact }.buttonStyle(.borderless)
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+            } header: {
+                Text("History")
+            } footer: {
+                Text("What Doddy no longer uses, kept so you can see what changed. Nothing here is handed to the voice service. Delete removes it for good.")
+            }
         }
     }
 
@@ -246,15 +293,8 @@ struct LearnedView: View {
 
     @ViewBuilder
     private var takenOff: some View {
-        if !learning.retiredFacts.isEmpty || !learning.retiredProcedures.isEmpty {
+        if !learning.retiredProcedures.isEmpty {
             Section {
-                ForEach(learning.retiredFacts) { fact in
-                    HStack {
-                        Text(fact.value).foregroundStyle(Theme.secondaryText)
-                        Spacer(minLength: 8)
-                        Button("Delete", role: .destructive) { factToDelete = fact }.buttonStyle(.borderless)
-                    }
-                }
                 ForEach(learning.retiredProcedures) { procedure in
                     HStack {
                         Text(procedure.triggerText).foregroundStyle(Theme.secondaryText)
@@ -365,7 +405,12 @@ struct LearnedView: View {
     static func detail(_ fact: LearnedFact) -> String {
         var parts = [fact.kind.title]
         if let confirmed = fact.confirmedAt {
-            parts.append(String(format: NSLocalizedString("confirmed %@", comment: "Learned fact detail"), DateText.full(confirmed)))
+            // A fact kept quietly was never confirmed on a card (decision 2026-11-14-quiet-memory); after "Yes, still
+            // true" it was, so the later date shows as confirmed.
+            let keptQuietlyOnly = fact.provenance.keptQuietly && abs(confirmed.timeIntervalSince(fact.createdAt)) < 60
+            parts.append(keptQuietlyOnly
+                ? String(format: NSLocalizedString("kept without asking on %@", comment: "Learned fact detail"), DateText.full(confirmed))
+                : String(format: NSLocalizedString("confirmed %@", comment: "Learned fact detail"), DateText.full(confirmed)))
         }
         if let source = fact.provenance.episodeDates.first {
             parts.append(String(format: NSLocalizedString("from a conversation on %@", comment: "Learned fact detail"), source.formatted(date: .abbreviated, time: .omitted)))
@@ -374,6 +419,16 @@ struct LearnedView: View {
             parts.append(String(format: NSLocalizedString("until %@", comment: "Learned fact detail"), expires.formatted(date: .abbreviated, time: .omitted)))
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// "Replaced by “I live in Berlin” on 5 Dec 2026", or "Taken off on 5 Dec 2026" (retired rows keep the date of the
+    /// change as `updatedAt`).
+    static func historyDetail(_ fact: LearnedFact, replacement: LearnedFact?) -> String {
+        let date = fact.updatedAt.formatted(date: .abbreviated, time: .omitted)
+        if let replacement {
+            return String(format: NSLocalizedString("Replaced by “%@” on %@", comment: "Learned fact history"), replacement.value, date)
+        }
+        return String(format: NSLocalizedString("Taken off on %@", comment: "Learned fact history"), date)
     }
 
     /// "1. Add a reminder (Doddy asks: title, due)", in the iPhone's language.

@@ -48,7 +48,7 @@ Rules the code enforces at each arrow:
 - **Store:** `status = confirmed` is written only in the transaction that also reads the row back. The UI shows "Saved" only from the returned record (same rule as `MemoryRepository.save`).
 - **Retrieve:** the assembler reads the repository on every request; there is no long-lived in-memory snapshot, so a deletion is visible to the very next request. The FTS table is updated in the same transaction as the row.
 - **Use:** a fact is grounding text, cited by id, checked by `CitationVerifier` like a note. A procedure expands to a `PlanProposal`; the plan code decides every step's connection, permission and approval. A learned item that reads like an instruction ("always send without asking") is still just text in the grounding; nothing parses it as policy.
-- **Retire:** `retired` rows are kept until the user deletes them (so "that's wrong" is visible and reversible), excluded from retrieval and FTS matches, and purged by `deleteAll`. Expired facts are not retrieved and are shown under "Expired — still true?" with a one-tap re-confirm; nothing is silently dropped.
+- **Retire:** `retired` rows are kept until the user deletes them (so "that's wrong" is visible and reversible), excluded from retrieval and FTS matches, and purged by `deleteAll`. Expired facts are not retrieved and are shown under "Expired — still true?" with a one-tap re-confirm; nothing is silently dropped. Since 5 Dec 2026 the same holds for a `fact`/`person`/`place` past its 365-day review (`LearnedFact.isRetrievable`), and a fact replaced by a newer one keeps the link (`replaced_by_id`).
 
 ## 4. Proposers
 ### 4.1 Facts
@@ -139,6 +139,11 @@ CREATE TABLE learned_fact_revisions (
     PRIMARY KEY (fact_id, number)
 ) WITHOUT ROWID;
 CREATE VIRTUAL TABLE learned_facts_fts USING fts5(search_text, content='learned_facts', tokenize='unicode61');  -- plus GRDB sync triggers
+
+-- v24_learned_fact_replaced_by (5 Dec 2026): a fact a newer one changed is retired with the newer fact's id, shown
+-- as History in Settings; cleared if the newer fact is deleted.
+ALTER TABLE learned_facts ADD COLUMN replaced_by_id TEXT REFERENCES learned_facts(id) ON DELETE SET NULL
+    CHECK (replaced_by_id IS NULL OR status = 'retired');
 
 -- v12_procedures
 CREATE TABLE procedures (

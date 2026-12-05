@@ -124,7 +124,7 @@ public enum DevicePreferences {
         "backTapAction", "talkLaunchMode", "islandExpands", "backTapSetup", "openWaysOffer",
         "personality.humour", "personality.length", "personality.formality", "personality.mood", "personality.nickname",
         "voice.choice", "voice.speed", "voice.expressiveness", "voice.language",
-        "shareProfileWithVoice", "learning.on", "learning.shareWithVoice",
+        "shareProfileWithVoice", "learning.on", "learning.shareWithVoice", "learning.keepsQuietly",
         "paymentsEverEnabled", "paymentsAcknowledgedUnresolved", "paymentsLastUnresolved",
         "assistantUseNotes", "suggestSavesAfterConversation", "connectedConversations", "welcomeReplay",
         "deals.programsNotUsed", "deals.myShops", "deals.minimumSaving",

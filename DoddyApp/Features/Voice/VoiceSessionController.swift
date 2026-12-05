@@ -3013,9 +3013,11 @@ final class VoiceSessionController {
 
     // MARK: End-of-conversation learning card (ADR-440)
 
-    /// At most one "I noticed…" card, from sentences the "Worth keeping?" card did not already
-    /// offer and from tools repeated on three separate days. Only when learning is on, never for
-    /// a private conversation, never while connections are paused (the service checks all three).
+    /// From sentences the "Worth keeping?" card did not already offer and from tools repeated on
+    /// three separate days: with quiet memory on ("Remember what I tell you about myself"), what
+    /// the person said about themselves is kept without a card and without Doddy saying so;
+    /// otherwise at most one "I noticed…" card. Only when learning is on, never for a private
+    /// conversation, never while connections are paused (the service checks all of it).
     private func offerLearning() {
         guard let learning = store.learning, phase == .ended else { return }
         let alreadyOnNoteCard = Set(saveSuggestions?.items.map(\.suggestion.text) ?? [])
@@ -3024,7 +3026,7 @@ final class VoiceSessionController {
             existingNotes: store.memories, max: 8)
         let leftover = pool.filter { !alreadyOnNoteCard.contains($0.text) }
         let wasPrivate = isPrivate
-        Task { await learning.proposeAfterConversation(leftover: leftover, isPrivate: wasPrivate) }
+        Task { await learning.afterConversation(leftover: leftover, isPrivate: wasPrivate) }
     }
 
     // MARK: Session recovery (OP-023, ADR-360)

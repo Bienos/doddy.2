@@ -8,6 +8,7 @@ public struct UnavailableLearnedFactRepository: LearnedFactRepository {
     public func confirm(id: UUID, exactText: String) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
     public func reject(id: UUID) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
     public func retire(id: UUID) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
+    public func retire(id: UUID, replacedBy: UUID) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
     public func reconfirm(id: UUID) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
     public func revise(id: UUID, value: String) async throws -> LearnedFact { throw DoddyError.capabilityUnavailable(.memoryStorage) }
     public func revisions(of id: UUID) async throws -> [LearnedFactRevision] { throw DoddyError.capabilityUnavailable(.memoryStorage) }

@@ -15,16 +15,19 @@ public enum LearningPrompt {
         guard shared else { return notShared }
         guard !context.isEmpty else { return empty }
         var lines: [String] = []
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
         if !context.facts.isEmpty {
             lines.append("The user confirmed these about themselves (each on the date given; say \"you told me\" when you use one):")
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = timeZone
-            formatter.dateFormat = "yyyy-MM-dd"
             for fact in context.facts {
                 let date = fact.confirmedAt.map(formatter.string(from:)) ?? "date unavailable"
                 lines.append("- (\(fact.kind.rawValue), \(date)) \(ProfilePrompt.oneLine(fact.value))")
             }
+        }
+        if let due = context.reviewDue {
+            lines.append(Self.stillTrueLine(due, formatter: formatter))
         }
         if !context.procedures.isEmpty {
             lines.append("Procedures the user saved. When they ask for one by name, ask for the details marked \"ask\", then call propose_plan with exactly these steps; every step still needs the user's tap on the card:")
@@ -41,6 +44,17 @@ public enum LearningPrompt {
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The one "still true?" line (design §6; DOD-02, DOD-10): a fact past its review date, not used as true. Doddy may
+    /// ask once, lightly, and leaves it if the person doesn't pick it up. The conversation can't record the answer (no
+    /// voice tool does yet), so Doddy points to the two buttons in Settings instead of saying it updated anything.
+    static func stillTrueLine(_ fact: LearnedFact, formatter: DateFormatter) -> String {
+        let date = fact.confirmedAt.map(formatter.string(from:)) ?? "date unavailable"
+        return "Due for a check, so not used as true now: (\(fact.kind.rawValue), \(date)) \(ProfilePrompt.oneLine(fact.value)). "
+            + "If it fits naturally, you may ask once in this conversation whether it is still true; never press, never repeat it, "
+            + "and drop it if they don't pick it up. You can't change it from here: if they answer, say they can tap "
+            + "\"Yes, still true\" or \"Not any more\" under Settings, What I've learned, and don't say it was updated."
     }
 
     /// The agent's result for `note_capability_gap`, only after the row was written.
