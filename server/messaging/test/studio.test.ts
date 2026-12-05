@@ -86,6 +86,8 @@ describe("studio against real Postgres", { skip: dbSkip }, () => {
     assert.equal((await w.call("GET", `/v1/studio/${draft.id}/files/notes.txt`)).statusCode, 404);
     assert.equal(JSON.stringify(w.logs).includes("Pompy"), false, "logs carry ids and counts, never words");
 
+    // The test's clock follows the real one, so in Warsaw's quiet hours the push is held until 08:00: send it now.
+    await db.query("UPDATE outbound_messages SET send_at = now() WHERE account_id = $1", [w.accountId]);
     await dispatchDue(db, { push: w.push, cipher: testCipher });
     assert.deepEqual(w.push.sent.map((p) => p.body), ["Gotowe. Twój materiał czeka w Studiu."]);
     const list = (await w.call("GET", "/v1/studio")).json().items;
