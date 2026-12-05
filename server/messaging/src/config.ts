@@ -173,6 +173,8 @@ const schema = z.object({
   ELEVENLABS_TASK_TELL_AGENT_ID: optional,
   // Secret of the ElevenLabs post-call webhook (HMAC).
   ELEVENLABS_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // The live main voice agent: its conversations' scoring verdicts are stored from the post-call webhook (src/voiceVerdicts.ts).
+  ELEVENLABS_MAIN_AGENT_ID: optional,
   // Spoken after the AI disclosure. "off" until the owner confirms the legal basis (calls.md).
   CALL_RECORDING_NOTICE: z.enum(["off", "nagrywana", "zapisywana"]).default("off"),
   // Limits: these can only be lowered; the maximums are the code's ceilings.
@@ -577,6 +579,8 @@ export interface Config {
   taskCalls?: TaskCallConfig;
   /** The workspace post-call webhook's HMAC secret, also when task calls are off (phone-line recaps use it). */
   elevenLabsWebhookSecret?: string;
+  /** The main voice agent whose scoring verdicts are stored (ELEVENLABS_MAIN_AGENT_ID); absent: none are. */
+  mainVoiceAgentId?: string;
   taskCallSettings: TaskCallSettings;
   errandSettings: ErrandSettings;
   /** Texts to the user's contacts (decision 2026-11-09-texts-to-contacts); off unless CONTACT_TEXTS_ENABLED=1. */
@@ -709,6 +713,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     unaskedPushesPerDay: e.UNASKED_PUSHES_DAILY_PER_ACCOUNT,
     elevenLabsWebhookSecret: e.ELEVENLABS_WEBHOOK_SECRET,
+    mainVoiceAgentId: e.ELEVENLABS_MAIN_AGENT_ID,
     taskCalls: withBookAgent(all<Omit<TaskCallConfig, "bookAgentId" | "orderAgentId" | "tellAgentId">>({
       twilioAccountSid: e.TWILIO_TASK_ACCOUNT_SID ?? e.TWILIO_ACCOUNT_SID,
       twilioAuthToken: e.TWILIO_TASK_AUTH_TOKEN ?? e.TWILIO_AUTH_TOKEN,

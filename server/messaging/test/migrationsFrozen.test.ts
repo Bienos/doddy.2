@@ -61,6 +61,7 @@ const FROZEN = [
   "044_reach_out.sql",
   "045_fare_watches.sql",
   "046_prune_indexes.sql",
+  "047_voice_verdicts.sql",
 ];
 
 // 017 is shared by two files merged side by side. They sort the same on every database, so it is

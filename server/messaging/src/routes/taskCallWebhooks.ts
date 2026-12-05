@@ -12,6 +12,7 @@ import { TECHNICAL_APOLOGY } from "../taskCalls/opening.js";
 import { onConference, onTakeoverAnswer, onTakeoverDigits, onTakeoverStatus } from "../taskCalls/takeover.js";
 import { sayAndHangUp } from "../taskCalls/twiml.js";
 import { onAnswer, onConnectEnded, onPostCall, onStatus, onTranscription, type Form } from "../taskCalls/webhooks.js";
+import { onVerdictsPostCall } from "../voiceVerdicts.js";
 
 export const POST_CALL_BODY_LIMIT = 2 * 1024 * 1024;
 /** Requests to the post-call webhook per client address. */
@@ -104,7 +105,10 @@ export const taskCallWebhookRoutes = (deps: Deps, ctx: TaskCallContext | undefin
 
   // The same workspace webhook serves the task-call agent and the phone agent: every phone-agent call keeps its
   // conversation id (so deleting the account deletes the conversation), and gets a recap when they are on (step 5).
-  const webhookSecret = () => ctx?.config.webhookSecret ?? (deps.phoneRecaps?.phoneAgentId ? deps.phoneRecaps.webhookSecret : undefined);
+  // It also brings the main agent's scoring verdicts (src/voiceVerdicts.ts).
+  const webhookSecret = () => ctx?.config.webhookSecret
+    ?? (deps.phoneRecaps?.phoneAgentId ? deps.phoneRecaps.webhookSecret : undefined)
+    ?? (deps.voiceVerdicts?.mainAgentId ? deps.voiceVerdicts.webhookSecret : undefined);
 
   // ElevenLabs post-call: raw bytes for the HMAC, and room for a long transcript.
   await app.register(async (scope) => {
@@ -141,6 +145,17 @@ export const taskCallWebhookRoutes = (deps: Deps, ctx: TaskCallContext | undefin
         return reply.code(400).send({ error: "invalid_json" });
       }
       const agentId = (json as { data?: { agent_id?: unknown } } | null)?.data?.agent_id;
+      // The main agent's verdicts: a consumer of its own. It reads only its agent's payloads, and whatever it meets
+      // (an unreadable analysis, a database error) is logged by kind and never reaches the consumers below or the 200.
+      const verdicts = deps.voiceVerdicts;
+      if (verdicts?.mainAgentId && agentId === verdicts.mainAgentId) {
+        try {
+          const outcome = await onVerdictsPostCall(deps.db, verdicts, json);
+          if (outcome !== "stored") req.log.info({ outcome }, "voice verdicts not stored");
+        } catch (err) {
+          req.log.error({ kind: String((err as { name?: unknown }).name) }, "voice verdicts failed");
+        }
+      }
       if (phone && typeof agentId === "string" && agentId === phone.deps.phoneAgentId) {
         // Not awaited: the model takes seconds, and ElevenLabs switches a webhook off after repeated failures. The
         // conversation id is stored on the call first, before any model is asked.

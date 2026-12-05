@@ -32,6 +32,7 @@ import { ADAPTERS, type DealsDeps } from "./deals/service.js";
 import { checkDealWatches, tellDealWatches, tidyDealWatches, type DealWatchContext } from "./deals/dealWatches.js";
 import type { ReadChain } from "./deals/types.js";
 import { checkFareWatches, tidyFareWatches, type FareWatchContext } from "./fares/fareWatches.js";
+import { pruneVoiceVerdicts } from "./voiceVerdicts.js";
 
 import { log } from "./log.js";
 
@@ -341,10 +342,11 @@ async function dispatchLoop(
         const news = await pruneNews(db);
         const radarHits = await pruneRadarHits(db);
         const fileWatches = await pruneFileWatches(db);
-        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes || news || radarHits || fileWatches) {
+        const voiceVerdicts = await pruneVoiceVerdicts(db); // the main agent's scoring verdicts past 30 days
+        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes || news || radarHits || fileWatches || voiceVerdicts) {
           log("tidied", {
             sessions, newsCacheRows: pruned, deletionRows: deletions, callReasons: reasons, deliveryRows: deliveries, dialLogRows: dialLog,
-            callbackRoutes: routes, newsRows: news, radarHits, fileWatches,
+            callbackRoutes: routes, newsRows: news, radarHits, fileWatches, voiceVerdicts,
           });
         }
       }
