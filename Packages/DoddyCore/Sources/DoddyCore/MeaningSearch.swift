@@ -71,7 +71,8 @@ public enum MeaningSearch {
 
 /// Vectors for saved notes, kept in memory and reused until a note's words change.
 public actor MeaningIndex {
-    private let embedder: any MeaningEmbedder
+    /// The model this index uses; hybrid recall reuses it when it is a `MemoryEmbedder`, so the app loads one model.
+    public nonisolated let embedder: any MeaningEmbedder
     private var cache: [UUID: (text: String, vector: [Float])] = [:]
     /// Invalidates work suspended in an embedder as well as the vectors already cached.
     private var generation: UInt64 = 0

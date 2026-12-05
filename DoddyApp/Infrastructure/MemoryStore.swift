@@ -47,14 +47,17 @@ final class MemoryStore {
 
     /// Hybrid recall (off by default, `HybridRecallFlag`): the word search fused with meaning, the newer of two notes
     /// about the same thing first, and time words read as dates. Vectors are made on this iPhone and kept in its
-    /// database only. nil when the repository isn't the phone's SQLite file (previews, unavailable storage).
+    /// database only. nil when the repository isn't the phone's SQLite file or there is no meaning index (previews,
+    /// unavailable storage).
     let hybridRecall: HybridRecallService?
 
     init(environment: AppEnvironment, meaningIndex: MeaningIndex? = nil) {
         self.environment = environment
         self.meaningIndex = meaningIndex
-        if let vectors = environment.memoryRepository as? any MemoryVectorStore {
-            hybridRecall = HybridRecallService(repository: environment.memoryRepository, vectors: vectors, embedder: MeaningService.embedder)
+        // The embedder is the meaning index's (the app passes `MeaningService.index`, Apple's on-device model).
+        if let vectors = environment.memoryRepository as? any MemoryVectorStore,
+           let embedder = meaningIndex?.embedder as? any MemoryEmbedder {
+            hybridRecall = HybridRecallService(repository: environment.memoryRepository, vectors: vectors, embedder: embedder)
         } else {
             hybridRecall = nil
         }
