@@ -171,6 +171,12 @@ interface Claimed extends AlertRow {
   dueAt: Date | null;
 }
 
+/** Deletes stories found more than KEEP_HITS_DAYS ago. Run hourly by the worker, with radar alerts on or off. */
+export async function pruneRadarHits(db: Pick<Db, "query">, now = new Date()): Promise<number> {
+  const r = await db.query("DELETE FROM radar_hits WHERE found_at < $1", [new Date(now.getTime() - KEEP_HITS_DAYS * 86_400_000)]);
+  return r.rowCount ?? 0;
+}
+
 /**
  * One pass: claims the alerts that are due and moves their next check (and a daily alert's next summary)
  * forward first, so a crash can't repeat a push; then checks each. The pass reads each feed once, however many
@@ -219,8 +225,6 @@ export async function runRadarPass(ctx: RadarContext): Promise<Record<string, nu
       ctx.log("radar check failed", { error: err instanceof Error ? err.name : "unknown", ...(typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? { code } : {}) });
     }
   }
-  const pruned = await ctx.db.query("DELETE FROM radar_hits WHERE found_at < $1", [new Date(now.getTime() - KEEP_HITS_DAYS * 86_400_000)]);
-  add("pruned", pruned.rowCount ?? 0);
   if (due.length) {
     // Counts only: how many feeds the pass read and how each was answered, and how long it took.
     add("feeds", reader.stats.feeds);

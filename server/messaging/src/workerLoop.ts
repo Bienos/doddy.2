@@ -4,8 +4,8 @@ import { DEFAULT_ABUSE_LIMITS, type AbuseLimits } from "./config.js";
 import type { TextCipher } from "./crypto.js";
 import { pruneCounters } from "./dailyCounters.js";
 import type { Db } from "./db.js";
-import { runDueDigests, type NewsDeps } from "./news/digest.js";
-import { runRadarPass, type RadarContext } from "./news/radar.js";
+import { DIGEST_BATCH, pruneNews, runDueDigests, type NewsDeps } from "./news/digest.js";
+import { pruneRadarHits, runRadarPass, type RadarContext } from "./news/radar.js";
 import type { QuietHours } from "./quietHours.js";
 import { pruneNewsCache } from "./news/sources.js";
 import { dispatchDue, reconcileUnknownSms } from "./outbox.js";
@@ -23,7 +23,7 @@ import { newErrandLoopState, runErrandPasses, stopErrandRuns } from "./errands/w
 import type { StudioContext } from "./studio/context.js";
 import { newStudioLoopState, runStudioPasses, stopStudioRuns } from "./studio/worker.js";
 import type { WatchContext } from "./watches/context.js";
-import { CHECK_EVERY_MS, runFileWatchPass, type FileWatchContext } from "./fileWatches.js";
+import { CHECK_EVERY_MS, pruneFileWatches, runFileWatchPass, type FileWatchContext } from "./fileWatches.js";
 import { BATCH, newWatchLoopState, runWatchPasses } from "./watches/worker.js";
 import { runCatalogPass, type CatalogContext } from "./deals/catalog.js";
 import { PoliteFetcher } from "./deals/fetcher.js";
@@ -336,8 +336,16 @@ async function dispatchLoop(
         const dialLog = await pruneDialLog(db); // task calls' dial log past what the limits read
         // Call-back routes past CALLBACK_ROUTE_DAYS (never used after that either).
         const routes = await pruneCallbackRoutes(db, deps.limits?.callbackRouteDays ?? DEFAULT_ABUSE_LIMITS.callbackRouteDays);
-        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes) {
-          log("tidied", { sessions, newsCacheRows: pruned, deletionRows: deletions, callReasons: reasons, deliveryRows: deliveries, dialLogRows: dialLog, callbackRoutes: routes });
+        // Sent-story dedupe rows and old digests, old radar stories and finished file watches: here rather than in their
+        // own loops (every 5 to 30 seconds), which read these tables far more often than anything expires.
+        const news = await pruneNews(db);
+        const radarHits = await pruneRadarHits(db);
+        const fileWatches = await pruneFileWatches(db);
+        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes || news || radarHits || fileWatches) {
+          log("tidied", {
+            sessions, newsCacheRows: pruned, deletionRows: deletions, callReasons: reasons, deliveryRows: deliveries, dialLogRows: dialLog,
+            callbackRoutes: routes, newsRows: news, radarHits, fileWatches,
+          });
         }
       }
       if (r.processed || r.reaped) log("dispatch pass", r);
@@ -391,11 +399,13 @@ export async function runCallPass(
   return handled;
 }
 
+/** Digests that are due, a batch at a time; after a full batch the next one starts at once, else in 10 seconds. */
 async function digestLoop(db: Db, news: NewsDeps, shouldStop: () => boolean) {
   while (!shouldStop()) {
     try {
-      const digests = await runDueDigests(db, news);
-      if (digests) log("news digests built", { count: digests });
+      // runDueDigests logs what it built; a full batch means more may be due now, and a digest more than two hours
+      // late is skipped, so the next batch should not wait.
+      if (await runDueDigests(db, news) >= DIGEST_BATCH) continue;
     } catch (err) {
       log("news digest pass failed", { error: (err as Error).message });
     }
