@@ -492,6 +492,12 @@ public final class DoddyDatabase: Sendable {
                     CHECK (replaced_by_id IS NULL OR status = 'retired')
                 """)
         }
+        // Hybrid recall (off by default): one vector per note, made on this iPhone, never sent anywhere. Deleted with the
+        // note (ON DELETE CASCADE) and when its words change (trigger); a new model's vectors replace old ones lazily.
+        // A new table only: no existing row changes. SQL in `SQLiteMemoryRepository+Vectors.swift`.
+        migrator.registerMigration("v25_memory_vectors") { db in
+            try SQLiteMemoryRepository.createMemoryVectors(db)
+        }
         return migrator
     }
 

@@ -41,6 +41,52 @@ Found, first, top 3, MRR, wrong notes and "flagged partial" count only questions
 | `should_miss`, English | – | – | – | – | – | – | – | – | – | 1/7 (14%) | 7/7 (100%) |
 | `should_miss`, Polish | – | – | – | – | – | – | – | – | – | 1/7 (14%) | 7/7 (100%) |
 
+## Hybrid recall (off in the app), with the test embedder
+
+The same questions through `HybridRecallService`: the word search above fused with a vector search (reciprocal rank fusion, k = 60), notes found by meaning only labelled "close in meaning" (at most 3), notes about the same thing newest first, and time words ("last week", "wczoraj") read as a capture-date period at the set's "now" (v1 has none: a day after its last note), UTC, weeks from Monday. It is off by default in the app (`HybridRecallFlag`).
+
+**The embedder here is not a meaning model.** `HashedWordEmbedder` (tests only) hashes a note's words and their letter trigrams: it relates spellings ("zapłaciłam" / "zapłacone"), never meanings ("live" / "moved") or languages. These rows measure the fusion, recency and period steps. Apple's on-device model (`OnDeviceEmbedder`, used in the app) can't run on Linux; it has not been measured, and turning hybrid recall on waits for an on-device run with it.
+
+| | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial | Every needed note shown | Newest version above older ones | Older version shown first | Said "no match" | Honest answer (no match, or flagged partial) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Word search (shipping) | 39/48 (81%) | 19/48 (40%) | 38/48 (79%) | 0.59 | 2.0 | 27/48 (56%) | 12/20 (60%) | 0/21 (0%) | 19/21 (90%) | 2/14 (14%) | 14/14 (100%) |
+| Hybrid | 44/48 (92%) | 39/48 (81%) | 44/48 (92%) | 0.86 | 1.7 | 23/48 (48%) | 17/20 (85%) | 13/21 (62%) | 6/21 (29%) | 2/14 (14%) | 14/14 (100%) |
+| Hybrid, English questions | 22/24 (92%) | 21/24 (88%) | 22/24 (92%) | 0.90 | 2.0 | 12/24 (50%) | 10/11 (91%) | 7/10 (70%) | 3/10 (30%) | 1/7 (14%) | 7/7 (100%) |
+| Hybrid, Polish questions | 22/24 (92%) | 18/24 (75%) | 22/24 (92%) | 0.82 | 1.5 | 11/24 (46%) | 7/9 (78%) | 6/11 (55%) | 3/11 (27%) | 1/7 (14%) | 7/7 (100%) |
+| `knowledge_update`, word search | 14/18 (78%) | 0/18 (0%) | 13/18 (72%) | 0.37 | 2.4 | 4/18 (22%) | – | 0/18 (0%) | 16/18 (89%) | – | – |
+| `knowledge_update`, hybrid | 14/18 (78%) | 10/18 (56%) | 14/18 (78%) | 0.66 | 2.4 | 4/18 (22%) | – | 10/18 (56%) | 6/18 (33%) | – | – |
+| `temporal`, word search | 11/16 (69%) | 5/16 (31%) | 11/16 (69%) | 0.48 | 2.0 | 10/16 (63%) | 1/6 (17%) | 0/3 (0%) | 3/3 (100%) | – | – |
+| `temporal`, hybrid | 16/16 (100%) | 15/16 (94%) | 16/16 (100%) | 0.96 | 1.2 | 6/16 (38%) | 6/6 (100%) | 3/3 (100%) | 0/3 (0%) | – | – |
+| `multi_session`, word search | 14/14 (100%) | 14/14 (100%) | 14/14 (100%) | 1.00 | 1.4 | 13/14 (93%) | 11/14 (79%) | – | – | – | – |
+| `multi_session`, hybrid | 14/14 (100%) | 14/14 (100%) | 14/14 (100%) | 1.00 | 1.4 | 13/14 (93%) | 11/14 (79%) | – | – | – | – |
+| `should_miss`, word search | – | – | – | – | – | – | – | – | – | 2/14 (14%) | 14/14 (100%) |
+| `should_miss`, hybrid | – | – | – | – | – | – | – | – | – | 2/14 (14%) | 14/14 (100%) |
+
+Notes shown as "close in meaning" (never as a word match): 0 on questions that have an answer, 0 on questions that have none.
+
+### What hybrid recall changed
+
+- **qu02** "What street is my flat on?" — now first, newest version now above older; hybrid: wanted u02 above older u01, got u02, u01, m07, u11, u10
+- **qu03** "How much is my gym membership?" — now first, newest version now above older; hybrid: wanted u04 above older u03, got u04, u03
+- **qu04** "home wifi password" — now first, newest version now above older; hybrid: wanted u06 above older u05, got u06, u05, u19, u18
+- **qu05** "What is the bike lock code?" — now first, newest version now above older; hybrid: wanted u09 above older u07, u08, got u09, u08, u07, u27, u26
+- **qu06** "Who is my dentist?" — now first, newest version now above older; hybrid: wanted u11 above older u10, got u11, u10
+- **qu09** "What time is preschool pickup?" — now first, newest version now above older; hybrid: wanted u17 above older u16, got u17, u16, m08, m11
+- **qu14** "Kto jest moim lekarzem rodzinnym?" — now first, newest version now above older; hybrid: wanted u23 above older u22, got u23, u22
+- **qu15** "Kiedy mam tenisa?" — now first, newest version now above older; hybrid: wanted u25 above older u24, got u25, u24
+- **qu16** "kod do domofonu Basi" — now first, newest version now above older; hybrid: wanted u27 above older u26, got u27, u26, u09, u08, u07
+- **qu17** "Jaki jest numer hydraulika?" — now first, newest version now above older; hybrid: wanted u29 above older u28, got u29, u28, t16
+- **qt02** "When did I last get a haircut?" — now first, newest version now above older; hybrid: wanted t04 above older t02, t03, got t04, t03, t02, m14
+- **qt03** "What did I note last week?" — now found, now first, every needed note now shown, no longer flagged partial; hybrid: wanted u17 and u19 and u27 and t04 and t15 and m04 and m11 and m12, got u27, u17, t15, t04, m12 (+3)
+- **qt04** "What did I save yesterday?" — now found, now first, every needed note now shown; hybrid: wanted t16 and t17, got t17, t16
+- **qt05** "What did I write about the car last month?" — now first, no longer flagged partial; hybrid: wanted t08 and t09, got t09, t08
+- **qt08** "What did I note on Monday?" — now found, now first, every needed note now shown, no longer flagged partial; hybrid: wanted t13 and t18, got t18, t13
+- **qt10** "Kiedy ostatnio Burek był u weterynarza?" — now first, newest version now above older; hybrid: wanted t11 above older t10, got t11, t10
+- **qt11** "Co zapisałam w zeszłym tygodniu?" — now found, now first, every needed note now shown; hybrid: wanted u17 and u19 and u27 and t04 and t15 and m04 and m11 and m12, got u27, u17, t15, t04, m12 (+3)
+- **qt12** "Co zanotowałam wczoraj?" — now found, now first, every needed note now shown; hybrid: wanted t16 and t17, got t17, t16
+- **qt13** "Co pisałam o samochodzie w październiku?" — now first, no longer flagged partial; hybrid: wanted t07, got t07
+- **qt15** "Kiedy ostatnio spisałam licznik wody?" — now first, newest version now above older; hybrid: wanted t13 above older t12, got t13, t12, m21
+
 ## By kind of question
 
 | | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial | Every needed note shown | Newest version above older ones | Older version shown first | Said "no match" | Honest answer (no match, or flagged partial) |

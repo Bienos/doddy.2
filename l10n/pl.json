@@ -3780,5 +3780,6 @@
   "What Doddy no longer uses, kept so you can see what changed. Nothing here is handed to the voice service. Delete removes it for good.": "To, czego Doddy już nie używa, zachowane, żeby było widać, co się zmieniło. Nic stąd nie trafia do usługi głosowej. Usuń kasuje pozycję na dobre.",
   "kept without asking on %@": "zachowano bez pytania %@",
   "Replaced by “%@” on %@": "Zastąpione przez „%@” %@",
-  "Taken off on %@": "Wyłączone %@"
+  "Taken off on %@": "Wyłączone %@",
+  "Only notes saved from %@ to %@.": "Tylko notatki zapisane od %@ do %@."
 }

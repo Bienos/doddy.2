@@ -45,9 +45,27 @@ final class MemoryStore {
     /// "What Doddy did": a deleted note takes the text its rows kept for Undo with it (review C2).
     var activity: ActivityLogStore?
 
+    /// Hybrid recall (off by default, `HybridRecallFlag`): the word search fused with meaning, the newer of two notes
+    /// about the same thing first, and time words read as dates. Vectors are made on this iPhone and kept in its
+    /// database only. nil when the repository isn't the phone's SQLite file or there is no meaning index (previews,
+    /// unavailable storage).
+    let hybridRecall: HybridRecallService?
+
     init(environment: AppEnvironment, meaningIndex: MeaningIndex? = nil) {
         self.environment = environment
         self.meaningIndex = meaningIndex
+        // The embedder is the meaning index's (the app passes `MeaningService.index`, Apple's on-device model).
+        if let vectors = environment.memoryRepository as? any MemoryVectorStore,
+           let embedder = meaningIndex?.embedder as? any MemoryEmbedder {
+            hybridRecall = HybridRecallService(repository: environment.memoryRepository, vectors: vectors, embedder: embedder)
+        } else {
+            hybridRecall = nil
+        }
+    }
+
+    /// Hybrid recall when its flag is on, else nil and callers use the word search exactly as before.
+    var hybridRecallIfOn: HybridRecallService? {
+        HybridRecallFlag.isOn() ? hybridRecall : nil
     }
 
     var isStorageAvailable: Bool { environment.capabilities.isAvailable(.memoryStorage) }
@@ -110,6 +128,11 @@ final class MemoryStore {
         let draft = try NewMemory(text: text, category: category, source: source, capturedAt: capturedAt)
         let record = try await environment.memoryRepository.save(draft)
         await reload()
+        // With hybrid recall on, the new note's vector is made now, on this iPhone, so a search doesn't have to. A
+        // failure only means it is made at the next search; the save itself is already confirmed.
+        if let hybrid = hybridRecallIfOn {
+            Task.detached(priority: .utility) { _ = try? await hybrid.index(record) }
+        }
         return record
     }
 
@@ -248,6 +271,11 @@ final class MemoryStore {
 
     func recall(_ question: String) async throws -> RecallOutcome {
         try await environment.recallService.recall(question, limit: 20)
+    }
+
+    /// Find with hybrid recall on: the answer with the words searched and the period read from the question.
+    func hybridSearch(_ hybrid: HybridRecallService, _ question: String) async throws -> HybridRecallResult {
+        try await hybrid.search(question, limit: 20, excluding: [])
     }
 
     /// The newest notes voice may see when a search found nothing, read fresh from storage so a

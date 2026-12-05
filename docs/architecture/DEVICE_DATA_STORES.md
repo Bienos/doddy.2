@@ -28,7 +28,7 @@ No migration was added and `DoddyDatabase.swift` is unchanged: rows are deleted 
 
 | Store | Holds | Erased by | Read back |
 | --- | --- | --- | --- |
-| `notesAndLists` | notes, lists and items, corrections, reminders on notes, list shares, photo and voice-memo rows, the search index | `MemoryStore.deleteAll()` | notes, list items, corrections, photos, voice memos all empty |
+| `notesAndLists` | notes, lists and items, corrections, reminders on notes, list shares, photo and voice-memo rows, the search index, note vectors (`memory_vectors`, hybrid recall, deleted with their notes) | `MemoryStore.deleteAll()` | notes, list items, corrections, note vectors, photos, voice memos all empty |
 | `learnedFacts` | facts, routines, counts of corrections | `LearningStore.deleteAll()` | facts, procedures, outcome events empty |
 | `profile` | the "About you" answers | `ProfileStore.forget()` | profile empty |
 | `callCases` | calls Doddy made: cards, answers, transcripts | `callCaseRepository.deleteAll()` | list empty |

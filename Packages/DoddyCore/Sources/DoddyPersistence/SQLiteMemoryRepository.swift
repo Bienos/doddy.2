@@ -8,7 +8,8 @@ import GRDB
 /// (`secure_delete`); the index is merged in the same transaction as every delete and every
 /// rewrite of a note's words, because `secure_delete` does not reach the index (ADR-584).
 public final class SQLiteMemoryRepository: MemoryRepository {
-    private let dbQueue: DatabaseQueue
+    /// Internal so the vector store (`SQLiteMemoryRepository+Vectors.swift`) shares the queue.
+    let dbQueue: DatabaseQueue
     private let now: @Sendable () -> Date
 
     public init(database: DoddyDatabase, now: @escaping @Sendable () -> Date = Date.init) {
@@ -268,8 +269,8 @@ public final class SQLiteMemoryRepository: MemoryRepository {
             try db.execute(sql: "DELETE FROM memories")
             try db.execute(sql: "INSERT INTO memories_fts(memories_fts) VALUES('rebuild')")
             try DoddyDatabase.compactSearchIndex("memories_fts", in: db)
-            // Read back before "deleted" is reported (DOD-06): no note, list item or correction left.
-            for table in ["memories", "list_items", "memory_corrections"] {
+            // Read back before "deleted" is reported (DOD-06): no note, list item, correction or note vector left.
+            for table in ["memories", "list_items", "memory_corrections", "memory_vectors"] {
                 guard try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(table)") == 0 else {
                     throw MemoryStoreError.verificationFailed
                 }
@@ -379,7 +380,7 @@ public final class SQLiteMemoryRepository: MemoryRepository {
             .map(record(from:))
     }
 
-    private static func record(from row: Row) throws -> MemoryRecord {
+    static func record(from row: Row) throws -> MemoryRecord {
         let idString: String = row["id"]
         guard let id = UUID(uuidString: idString),
               let source = MemorySource(rawValue: row["source"]),
