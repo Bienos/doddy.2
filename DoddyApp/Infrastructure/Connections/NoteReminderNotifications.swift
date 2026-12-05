@@ -213,6 +213,13 @@ extension TimerBanners {
             }
             return
         }
+        // The daily brief: "Waiting for you" opens, which lists what the server held back. The push counts kinds only.
+        if serverPush?.opensBrief == true {
+            if action != UNNotificationDismissActionIdentifier {
+                await MainActor.run { ShortcutRouter.shared.briefOpened() }
+            }
+            return
+        }
         // The weekly tidy-up (ADR-228) opens its screen; nothing changes until the user taps.
         if TidyUp.isTidyUp(notificationID: requestID) {
             if action != UNNotificationDismissActionIdentifier {

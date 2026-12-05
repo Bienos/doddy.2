@@ -71,6 +71,10 @@ struct HomeView: View {
     @State private var showTrips = false
     /// Fare watches, opened by a tap on a fare-watch push (owner, 1 Dec 2026).
     @State private var showFareWatches = false
+    /// "Waiting for you", opened by a tap on the daily brief's push: what the server held back, per kind.
+    @State private var showWaiting = false
+    /// Where a row of "Waiting for you" asked to go, opened once that sheet has closed.
+    @State private var waitingPlace: WaitingPlace?
     @AppStorage(PreferenceKey.hideCharacterArt) private var hideCharacterArt = false
     /// First visit (ADR-326): until a conversation has really connected, Home keeps to talking and
     /// holds back the voice picker (ADR-443) and the Back Tap and Today offers.
@@ -153,6 +157,9 @@ struct HomeView: View {
             .sheet(isPresented: $showPolandPack) { PolandPackView() }
             .sheet(isPresented: $showTrips, onDismiss: { TripsModel.shared.reload() }) { TripsView() }
             .sheet(isPresented: $showFareWatches) { FareWatchesView() }
+            .sheet(isPresented: $showWaiting, onDismiss: openWaitingPlace) {
+                WaitingForYouView(open: { place in waitingPlace = place; showWaiting = false })
+            }
             .sheet(isPresented: Binding(get: { router.isRecordingsPresented }, set: { router.isRecordingsPresented = $0 })) { RecordingsView() }
             .sheet(isPresented: $showCapabilities, onDismiss: openAbility) { CapabilitiesSheet(open: { abilityToOpen = $0 }) }
             .sheet(isPresented: $showFiles) { FilesSheet() }
@@ -211,6 +218,12 @@ struct HomeView: View {
                 router.isRadarRequested = false
                 guard scope.shows(.following) else { return }
                 showFollowing = true
+            }
+            // The daily brief's push, tapped: "Waiting for you", where what the server held back is listed per kind.
+            .onChange(of: router.isBriefRequested, initial: true) { _, requested in
+                guard requested else { return }
+                router.isBriefRequested = false
+                showWaiting = true
             }
             // A fare watch's push, tapped (owner, 1 Dec 2026): Fare watches, where the deal and its Kiwi.com link are.
             .onChange(of: router.isFareWatchesRequested, initial: true) { _, requested in
@@ -738,6 +751,20 @@ struct HomeView: View {
 
     /// What I can do's rows that open something on Home. Calls open inside that sheet; talking and reminders
     /// happen in a conversation, so their rows open nothing.
+    /// A row of "Waiting for you" was tapped: the screen where those items wait, once that sheet has closed.
+    private func openWaitingPlace() {
+        guard let place = waitingPlace else { return }
+        waitingPlace = nil
+        switch place {
+        case .priceAlerts: router.priceAlertsOpened()
+        case .fareWatches: router.fareWatchesOpened()
+        case .radar: router.radarOpened()
+        case .calls: router.callRecapsOpened()
+        case .messages: router.messagesOpened()
+        case .shopping: if scope.shows(.priceWatch) { showShopping = true }
+        }
+    }
+
     private func openAbility() {
         guard let ability = abilityToOpen else { return }
         abilityToOpen = nil

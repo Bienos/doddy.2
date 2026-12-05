@@ -350,6 +350,7 @@ struct CallsOptionsPage: View {
     var body: some View {
         Form {
             reachOutSection
+            briefSection
             if let s = model.settings {
                 memorySection(s)
                 textsSection(s)
@@ -412,6 +413,51 @@ struct CallsOptionsPage: View {
         } footer: {
             Text("Doddy tells you himself when a task he worked on is done, a call he made has an answer, a file is ready or a price you watch drops. A notification first; a text to your own number only when a notification can't reach you, never in quiet hours and only a few a day. Neither says what the task found: that waits in the app. Turning notifications off also stops news and deal alerts.")
         }
+    }
+
+    /// The daily brief (`server/messaging/src/dailyBrief.ts`): its switch and time as the server has them, never assumed.
+    /// A time in quiet hours is refused by the server and the picker goes back to what it kept.
+    @ViewBuilder
+    private var briefSection: some View {
+        let language = NotificationLanguage.current
+        Section {
+            if let b = model.brief {
+                Toggle(isOn: Binding(
+                    get: { b.enabled },
+                    set: { on in Task { await model.setBrief(enabled: on) } })) {
+                    Text(verbatim: BriefWords.toggle(language))
+                }
+                .accessibilityIdentifier("brief.enabled")
+                if b.enabled {
+                    DatePicker(selection: Binding(
+                        get: { Self.date(b.clock) },
+                        set: { date in Task { await model.setBrief(time: Self.time(date)) } }),
+                        displayedComponents: .hourAndMinute) {
+                        Text(verbatim: BriefWords.time(language))
+                    }
+                    .accessibilityIdentifier("brief.time")
+                }
+                if let message = model.briefMessage {
+                    Label { Text(verbatim: message) } icon: { Image(systemName: "info.circle") }
+                        .font(.footnote)
+                }
+            } else if let problem = model.briefProblem {
+                Label { Text(verbatim: problem) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    .foregroundStyle(Theme.error)
+                Button("Try again") { Task { await model.refresh() } }
+            }
+        } footer: {
+            Text(verbatim: BriefWords.footer(language))
+        }
+    }
+
+    private static func date(_ clock: (hour: Int, minute: Int)) -> Date {
+        Calendar.current.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: Date()) ?? Date()
+    }
+
+    private static func time(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return DailyBriefState.time(hour: parts.hour ?? 8, minute: parts.minute ?? 30)
     }
 
     /// Texts to Doddy (ADR-753): the switch is shown as on only once the server says so.

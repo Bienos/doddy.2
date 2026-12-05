@@ -286,6 +286,8 @@ export function pushData(idempotencyKey: string | undefined): PushData | undefin
   if (idempotencyKey?.startsWith("deal-watch:")) return { kind: "deal-watch" };
   // A fare watch's deal (owner, 1 Dec 2026) opens the fare watches in the app; never the route, the dates or the price.
   if (idempotencyKey?.startsWith("fare-watch:")) return { kind: "fare-watch" };
+  // The daily brief (src/dailyBrief.ts) opens the app's "Waiting for you" list; it counts kinds, never items.
+  if (idempotencyKey?.startsWith("brief:")) return { kind: "brief" };
   return undefined;
 }
 

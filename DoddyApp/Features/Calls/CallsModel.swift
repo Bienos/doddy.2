@@ -16,6 +16,12 @@ final class CallsModel {
     private(set) var reachOut: ReachOutSettings?
     /// Why those switches couldn't be loaded, or nil. A failed load never shows a switch as on or off.
     private(set) var reachOutProblem: String?
+    /// The daily brief's switch and time as the server has them; nil until it answered.
+    private(set) var brief: DailyBriefState?
+    /// Why the brief's settings couldn't be loaded, or nil.
+    private(set) var briefProblem: String?
+    /// Why the last change to the brief didn't happen (a time in quiet hours, a failure), or nil.
+    private(set) var briefMessage: String?
     /// The exported history, ready to share, after Export phone and text history.
     private(set) var historyFile: URL?
     private(set) var notes: [CallNote] = []
@@ -73,6 +79,12 @@ final class CallsModel {
                 self.reachOutProblem = String(
                     format: NSLocalizedString("Couldn't load how Doddy may reach you. %@", comment: ""), Self.text(for: error))
             }
+            do {
+                self.brief = try await client.dailyBrief()
+                self.briefProblem = nil
+            } catch {
+                self.briefProblem = "\(BriefWords.loadFailed(.current)) \(Self.text(for: error))"
+            }
             // The inbox holds notes from calls and from texts (ADR-753).
             if settings.available.inbound || self.textSettings?.available.notes == true {
                 do {
@@ -110,6 +122,21 @@ final class CallsModel {
     func setReachOut(notifications: Bool? = nil, texts: Bool? = nil) async {
         guard let client else { return }
         await run { self.reachOut = try await client.setReachOut(notifications: notifications, texts: texts) }
+    }
+
+    /// The daily brief's switch or time; the screen then shows what the server kept. The notification's fixed sentences
+    /// follow this iPhone's language. A refusal or failure leaves the server's values and says why.
+    func setBrief(enabled: Bool? = nil, time: String? = nil) async {
+        guard let client else { return }
+        let language = NotificationLanguage.current
+        do {
+            self.brief = try await client.setDailyBrief(enabled: enabled, time: time, language: language == .polish ? "pl" : "en")
+            self.briefMessage = nil
+        } catch is BriefTimeInQuietHours {
+            self.briefMessage = BriefWords.inQuietHours(language)
+        } catch {
+            self.briefMessage = "\(BriefWords.saveFailed(language)) \(Self.text(for: error))"
+        }
     }
 
     /// On: switch the copy on, then upload what is on the phone now. Off: the server deletes it.
