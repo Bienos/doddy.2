@@ -476,6 +476,12 @@ public final class DoddyDatabase: Sendable {
         migrator.registerMigration("v22_thread_local_action") { db in
             try db.execute(sql: "ALTER TABLE thread_messages ADD COLUMN is_local_action INTEGER NOT NULL DEFAULT 0 CHECK (is_local_action IN (0, 1))")
         }
+        // Lists are `memories` rows with category `list`, read by category on every Lists screen and voice start.
+        // Without this index each of those reads scanned every note. Its entries end in the rowid, so it also gives
+        // the lists' `captured_at_ms, rowid` order (either direction) without a sort. An index only: no row changes.
+        migrator.registerMigration("v23_memories_category_index") { db in
+            try db.execute(sql: "CREATE INDEX memories_category_time ON memories(category, captured_at_ms)")
+        }
         return migrator
     }
 
