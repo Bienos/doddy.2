@@ -727,7 +727,7 @@ test("the store keeps a write's outcome across a restart, and opening it again i
   assert.equal(await first.consumeApproval({ approvalId, userId: "u", capability: "add_todoist_task", accountId: "c", argsDigest: "d", now: 2 }), true);
   await first.finishApproval(approvalId, "succeeded", "task_1", 5);
   await first.close();
-  const again = await Store.open({ dataDir }); // the schema step runs again on existing tables
+  const again = await Store.open({ dataDir }); // the migrations are recorded: nothing runs again but the guards
   assert.deepEqual(await again.latestWrite({ userId: "u", capability: "add_todoist_task", argsDigest: "d", since: 0 }), { outcome: "succeeded", finishedAt: 5 });
   assert.equal(await again.consumeApproval({ approvalId, userId: "u", capability: "add_todoist_task", accountId: "c", argsDigest: "d", now: 3 }), false, "used stays used");
   await again.close();

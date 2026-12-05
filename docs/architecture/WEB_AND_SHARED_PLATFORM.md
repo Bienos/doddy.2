@@ -60,7 +60,7 @@ Words used here: **IMPLEMENTED** = code and tests exist and pass; **PARTIAL** = 
 | Conversation sync, memory sync | **PARTIAL (22 Oct evening, ADR-603):** `backend/` keeps notes and conversations as text for a year, opt-in, encrypted with a server-held key, with web pages and a chat over them; **the iPhone's sending is written (DoddyCore tested; Settings screens not compiled, 23 Oct)**. The older opt-in copy that phone calls read is unchanged | `backend/src/memory/`, `docs/product/CLOUD_MEMORY.md`; `server/messaging` `PUT /v1/memory-copy/snapshot` |
 | Usage metering | PARTIAL: per-user and per-service daily counters for tools and Claude. Errand tokens counted, not priced | `backend/src/store.ts` `usage`; `server/messaging` errands |
 | Billing and entitlements | MISSING (#89's Apple Pay/BLIK purchase is an unmerged draft) | `STATUS.md` "Not merged yet" |
-| Versioned migrations | PARTIAL: messaging has numbered SQL migrations; backend has an idempotent `CREATE … IF NOT EXISTS` schema | `server/messaging/migrations/`, `backend/src/store.ts` `SCHEMA_SQL` |
+| Versioned migrations | PARTIAL: messaging and backend both have numbered SQL migrations applied at start-up and frozen by tests (backend since 5 Dec 2026, decision `2026-12-05-backend-migrations`); no down migrations | `server/messaging/migrations/`, `backend/migrations/`, `backend/src/migrate.ts` |
 | Observability | PARTIAL: content-free JSON logs with correlation IDs; no metrics or traces | `backend/src/http.ts`, `server/messaging/src/log.ts` |
 | macOS and watchOS paused (ADR-572) | Verified: not in `project.yml`; `make` refuses them without `ENABLE_*`; the Mac CI job skips Watch/Mac-only changes | `scripts/check_platform_specs.py`, `scripts/ci_needs_mac.sh` |
 

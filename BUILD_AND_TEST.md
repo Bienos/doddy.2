@@ -106,7 +106,9 @@ Merged database migrations are frozen by tests: `DoddyDatabaseFrozenMigrationsTe
 `DoddyDatabase.swift`, in the `swift` group) and `server/messaging/test/migrationsFrozen.test.ts` (the server's
 SQL files, 001 to 040 on 15 Nov 2026, 38 of them, with no 011, 031 or 035 on `main`, in the `messaging` group). Renaming, reordering or removing a merged migration,
 or adding a server file that sorts before an applied one, fails CI; a new migration appends its name to the list in
-the same commit.
+the same commit. The main server's (`backend/migrations/`, since 5 Dec 2026) are frozen the same way by
+`backend/test/migrationsFrozen.test.ts`, which also pins each file's SHA-256, so editing a merged one fails too (in the
+`backend` group).
 
 Doddy Web's browser tests (`npm run e2e --prefix web`: the real backend in mock mode and Chromium) run in
 `scripts/ci.sh --only node` only where a Playwright Chromium is installed (`PLAYWRIGHT_BROWSERS_PATH`). The hosted
@@ -373,6 +375,21 @@ npm test                  # builds, then 860 offline tests (14 Nov 2026, about 9
 npm run build && npm start   # mock mode on http://127.0.0.1:8787 (default; no secrets)
 ```
 `scripts/ci.sh --only backend` runs the same install, type-check and tests.
+
+### Changing the backend's database schema
+The schema is made by numbered SQL files in `backend/migrations/` (decision `2026-12-05-backend-migrations`). At every
+start, before it listens, the server applies the files not yet recorded in `doddy_backend.schema_migrations`, in name
+order, each in its own transaction, under a session advisory lock (key 4242002; the messaging server's is 4242001), then
+runs the row level security guards (`SCHEMA_GUARDS` in `src/store.ts`). A migration statement waits at most 10 s for a
+table lock (`lock_timeout`) and has no statement time limit; a start that can't get a lock fails whole and the next start
+tries again. Every test store goes through the same runner.
+
+To change the schema, add `backend/migrations/NNN_short_name.sql` with the next number (lowercase, underscores), and
+append its name and SHA-256 (`sha256sum backend/migrations/NNN_short_name.sql`) to `FROZEN` in
+`backend/test/migrationsFrozen.test.ts` in the same commit. Never edit, rename or remove a merged file. Plain SQL, any
+number of statements (DO blocks included); no `BEGIN`/`COMMIT` of your own. Prefer changes that take short locks: a new
+table or a nullable column, not a rewrite of a large table. A first deploy after it logs one line,
+`{"event":"db_migrations_applied","applied":["NNN_short_name.sql"]}`.
 
 ### Mock walkthrough of the first calendar view (no accounts, Debug build)
 1. `cd backend && npm run build && npm start` — prints `MOCK MODE … tokens: dev-user-a, dev-user-b`.

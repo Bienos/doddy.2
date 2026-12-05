@@ -5,7 +5,8 @@ import { RevocableSessionVerifier, SignedSessionVerifier, TokenFloors } from "..
 import { ConfigError, loadConfig } from "../src/config.js";
 import { DAY_MS, DEVICE_JOIN_DAYS, DEVICE_KEPT_DAYS, DEVICE_SEEN_EVERY_MS, DeviceRegistry } from "../src/devices.js";
 import { DeviceSessionIssuer, deviceUserId } from "../src/deviceSession.js";
-import { SCHEMA_SQL, Store } from "../src/store.js";
+import { migrate } from "../src/migrate.js";
+import { SCHEMA_GUARDS, Store } from "../src/store.js";
 import { DeviceListSchema } from "../src/web/contracts.js";
 import { startWeb, type WebRig } from "./webRig.js";
 
@@ -548,21 +549,23 @@ function issuerFor(store: Store, registry: DeviceRegistry | null, joinMs = DEVIC
 }
 const bearerOf = (token: string) => `Bearer ${token}`;
 
-/** A store as the earlier version left it: no iPhone rows, no cut-offs, joins without a renewal time or a sign-in. */
+/**
+ * A store as the earlier version left it: no iPhone rows, no cut-offs, joins without a renewal time or a sign-in, and no
+ * migration recorded (that version predates the runner; the statements that changed it are in 001_initial_schema.sql).
+ */
 async function earlierStore(): Promise<Store> {
   const store = await Store.memoryForTests();
   stores.push(store);
+  await store.db.query("DROP TABLE schema_migrations");
   await store.db.query("DROP TABLE devices");
   await store.db.query("DROP TABLE device_cutoffs");
   await store.db.query("ALTER TABLE device_joins DROP COLUMN identity_id");
   await store.db.query("ALTER TABLE device_joins DROP COLUMN renewed_at");
   return store;
 }
-/** What the server does at every start: the schema, idempotent, in one transaction. */
-async function start(store: Store): Promise<void> {
-  await store.db.transaction(async (tx) => {
-    for (const statement of SCHEMA_SQL.split(";").map((s) => s.trim()).filter(Boolean)) await tx.query(statement);
-  });
+/** What the server does at a start: the migrations not yet applied (here 001, over the earlier tables), then the guards. */
+function start(store: Store): Promise<string[]> {
+  return migrate(store.db, { guards: SCHEMA_GUARDS });
 }
 
 test("the first start over an earlier database signs nobody out: tokens without a device id work, joins count from that start", async () => {
@@ -577,7 +580,7 @@ test("the first start over an earlier database signs nobody out: tokens without 
   const legacyOwner = signer.mint(userIdOf(OWNER), yesterday, 30 * 86_400);
   assert.equal(claims(legacyJoined).dev, undefined);
 
-  await start(store);
+  assert.deepEqual(await start(store), ["001_initial_schema.sql"]);
 
   const registry = new DeviceRegistry(store, {});
   const verifier = new RevocableSessionVerifier(new SignedSessionVerifier(KEY), new TokenFloors(store), registry);
@@ -600,7 +603,7 @@ test("the first start over an earlier database signs nobody out: tokens without 
 
   // Every later start changes nothing.
   const before = JSON.stringify((await store.db.query("SELECT * FROM devices ORDER BY device_user_id")).rows) + JSON.stringify((await store.db.query("SELECT * FROM device_joins")).rows);
-  await start(store);
+  assert.deepEqual(await start(store), [], "001 is recorded and runs once");
   assert.equal(JSON.stringify((await store.db.query("SELECT * FROM devices ORDER BY device_user_id")).rows) + JSON.stringify((await store.db.query("SELECT * FROM device_joins")).rows), before);
 
   // The owner signs in with the new code: a row is made, with the same user id, and the token names it.
@@ -617,7 +620,7 @@ test("the first start over an earlier database signs nobody out: tokens without 
 
 test("a token made before iPhones were stored ends when an iPhone on its account is revoked; later tokens are not touched", async () => {
   const store = await earlierStore();
-  await start(store);
+  assert.deepEqual(await start(store), ["001_initial_schema.sql"]);
   const registry = new DeviceRegistry(store, {});
   const verifier = new RevocableSessionVerifier(new SignedSessionVerifier(KEY), new TokenFloors(store), registry);
   const issuer = issuerFor(store, registry);
