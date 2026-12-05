@@ -27,6 +27,7 @@ struct LearnedView: View {
             factsSection
             history
             proceduresSection
+            scheduledSection
             takenOff
             gaps
             exportAndDelete
@@ -136,7 +137,7 @@ struct LearnedView: View {
 
     @ViewBuilder
     private var pending: some View {
-        if !learning.pendingFacts.isEmpty || !learning.pendingProcedures.isEmpty {
+        if !learning.pendingFacts.isEmpty || !learning.pendingProcedures.isEmpty || !learning.pendingOffers.isEmpty {
             Section {
                 ForEach(learning.pendingFacts) { fact in
                     VStack(alignment: .leading, spacing: 8) {
@@ -159,6 +160,20 @@ struct LearnedView: View {
                             Button("Save") { Task { await learning.confirmPending(procedure: procedure) } }
                                 .buttonStyle(.borderedProminent)
                             Button("Never this", role: .destructive) { Task { await learning.rejectPending(procedure: procedure) } }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+                ForEach(learning.pendingOffers, id: \.arrangement.id) { offer in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(offer.procedure.triggerText).font(.body.weight(.semibold))
+                        Text(verbatim: Self.scheduleText(offer.arrangement.schedule)).font(.footnote).foregroundStyle(Theme.secondaryText)
+                        Text("A reminder at these times for 30 days. Each step still asks you first.")
+                            .font(.footnote).foregroundStyle(Theme.secondaryText)
+                        HStack {
+                            Button("Yes, remind me") { Task { await learning.accept(offer: offer) } }
+                                .buttonStyle(.borderedProminent)
+                            Button("No thanks", role: .destructive) { Task { await learning.decline(offer: offer) } }
                                 .buttonStyle(.bordered)
                         }
                     }
@@ -289,6 +304,54 @@ struct LearnedView: View {
         } footer: {
             Text("In a conversation, ask for one by name and Doddy shows one card with these steps. Every step still needs your yes, every time. A routine you don't use for 90 days is taken off below.")
         }
+    }
+
+    /// Routines Doddy reminds about on a schedule (LEARNING_LOOP.md §14): what, when, until when, and Stop in one tap.
+    @ViewBuilder
+    private var scheduledSection: some View {
+        if !learning.activeArrangements.isEmpty {
+            Section {
+                ForEach(learning.activeArrangements) { arrangement in
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: learning.routine(for: arrangement)?.triggerText ?? "").font(.body.weight(.semibold))
+                            Text(verbatim: Self.scheduleText(arrangement.schedule)).font(.footnote)
+                            if let expires = arrangement.expiresAt {
+                                Text(verbatim: String(
+                                    format: NSLocalizedString("Until %@", comment: "Routine reminders end"),
+                                    expires.formatted(date: .abbreviated, time: .omitted)))
+                                .font(.footnote).foregroundStyle(Theme.secondaryText)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Button("Stop", role: .destructive) { Task { await learning.stop(arrangement: arrangement) } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("learned.routineSchedule.stop")
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+            } header: {
+                Text("On a schedule")
+            } footer: {
+                Text("At these times Doddy only reminds you. Nothing is done on its own: ask for the routine and every step shows you its card and waits for your yes. Stop ends the reminders at once.")
+            }
+        }
+    }
+
+    /// "Thursday at 17:30" / "Monday, Thursday at 17:30" / "Every day at 17:30", in the iPhone's language.
+    static func scheduleText(_ schedule: RoutineSchedule) -> String {
+        let calendar = Calendar.current
+        var parts = DateComponents()
+        parts.hour = schedule.hour
+        parts.minute = schedule.minute
+        let time = calendar.date(from: parts).map { $0.formatted(date: .omitted, time: .shortened) }
+            ?? String(format: "%02d:%02d", schedule.hour, schedule.minute)
+        if schedule.weekdays.count == 7 {
+            return String(format: NSLocalizedString("Every day at %@", comment: "Routine schedule"), time)
+        }
+        let names = calendar.standaloneWeekdaySymbols
+        let days = schedule.weekdays.compactMap { names.indices.contains($0 - 1) ? names[$0 - 1] : nil }.joined(separator: ", ")
+        return String(format: NSLocalizedString("%@ at %@", comment: "Routine schedule: days, then time"), days, time)
     }
 
     @ViewBuilder

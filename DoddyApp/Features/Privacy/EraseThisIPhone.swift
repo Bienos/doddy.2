@@ -145,6 +145,8 @@ enum EraseThisIPhone {
                     guard let service = store.environment.learningService else { throw Failure.notDone("the learning store isn't open") }
                     guard try await service.facts.list(status: nil).isEmpty else { return false }
                     guard try await service.procedures.list(status: nil).isEmpty else { return false }
+                    // Routines offered on a schedule; their reminders go with every notification (`.notifications`).
+                    guard try await service.routineArrangements().isEmpty else { return false }
                     return try await service.outcomes.list(since: .distantPast, limit: 1).isEmpty
                 })
 

@@ -3781,5 +3781,15 @@
   "kept without asking on %@": "zachowano bez pytania %@",
   "Replaced by “%@” on %@": "Zastąpione przez „%@” %@",
   "Taken off on %@": "Wyłączone %@",
-  "Only notes saved from %@ to %@.": "Tylko notatki zapisane od %@ do %@."
+  "Only notes saved from %@ to %@.": "Tylko notatki zapisane od %@ do %@.",
+  "Remind you on a schedule?": "Przypominać ci o tym regularnie?",
+  "You did this routine on three different days lately. Doddy can remind you at these times for the next 30 days. A reminder does nothing on its own: when you ask for the routine, every step still shows you its card and waits for your yes. Stop it any time in Settings, What I've learned.": "Ostatnio zrobiłeś to w trzech różnych dniach. Doddy może przypominać ci o tym w tych porach przez następne 30 dni. Przypomnienie samo niczego nie robi: kiedy poprosisz o tę rutynę, każdy krok i tak najpierw pokaże ci kartę i poczeka na twoje „tak”. Możesz to wyłączyć w dowolnej chwili w Ustawieniach, w Czego się nauczyłem.",
+  "Yes, remind me": "Tak, przypominaj",
+  "No thanks": "Nie, dziękuję",
+  "Done. Doddy will remind you for 30 days. You can stop it in Settings, What I've learned.": "Gotowe. Doddy będzie przypominał przez 30 dni. Możesz to wyłączyć w Ustawieniach, w Czego się nauczyłem.",
+  "A reminder at these times for 30 days. Each step still asks you first.": "Przypomnienie w tych porach przez 30 dni. Każdy krok i tak najpierw zapyta cię o zgodę.",
+  "On a schedule": "Według harmonogramu",
+  "At these times Doddy only reminds you. Nothing is done on its own: ask for the routine and every step shows you its card and waits for your yes. Stop ends the reminders at once.": "W tych porach Doddy tylko ci przypomina. Nic nie dzieje się samo: poproś o rutynę, a każdy krok pokaże ci kartę i poczeka na twoje „tak”. Zatrzymaj kończy przypomnienia od razu.",
+  "Every day at %@": "Codziennie o %@",
+  "%@ at %@": "%@ o %@"
 }

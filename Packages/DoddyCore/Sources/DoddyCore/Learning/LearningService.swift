@@ -40,15 +40,29 @@ public struct LearningMoment: Sendable {
     }
 }
 
-/// One card to show: the stored row, still `proposed`.
+/// A saved routine offered on a schedule, with the routine it covers (for its name and steps on the card).
+public struct RoutineOffer: Equatable, Sendable {
+    public let arrangement: RoutineArrangement
+    public let procedure: Procedure
+
+    public init(arrangement: RoutineArrangement, procedure: Procedure) {
+        self.arrangement = arrangement
+        self.procedure = procedure
+    }
+}
+
+/// One card to show: the stored row, still `proposed` (or, for a routine offer, `offered`).
 public enum LearningCardItem: Equatable, Sendable, Identifiable {
     case fact(LearnedFact)
     case procedure(Procedure)
+    /// Save is "Yes, remind me" (accepted for `RoutineArrangement.defaultDays`); Never this is "No thanks".
+    case routineOffer(RoutineOffer)
 
     public var id: UUID {
         switch self {
         case .fact(let fact): fact.id
         case .procedure(let procedure): procedure.id
+        case .routineOffer(let offer): offer.arrangement.id
         }
     }
 
@@ -57,6 +71,7 @@ public enum LearningCardItem: Equatable, Sendable, Identifiable {
         switch self {
         case .fact(let fact): fact.value
         case .procedure(let procedure): procedure.triggerText
+        case .routineOffer(let offer): offer.procedure.triggerText
         }
     }
 }
@@ -78,17 +93,21 @@ public struct LearningService: Sendable {
     public let facts: any LearnedFactRepository
     public let procedures: any ProcedureRepository
     public let outcomes: any OutcomeEventRepository
+    /// Routines offered on a schedule. `nil` where the store isn't open: nothing is offered then.
+    public let arrangements: (any RoutineArrangementRepository)?
     public let limits: LearningLimits
     private let now: @Sendable () -> Date
     private let calendar: Calendar
 
     public init(
         facts: any LearnedFactRepository, procedures: any ProcedureRepository, outcomes: any OutcomeEventRepository,
+        arrangements: (any RoutineArrangementRepository)? = nil,
         limits: LearningLimits = .standard, now: @escaping @Sendable () -> Date = Date.init, calendar: Calendar = .current
     ) {
         self.facts = facts
         self.procedures = procedures
         self.outcomes = outcomes
+        self.arrangements = arrangements
         self.limits = limits
         self.now = now
         self.calendar = calendar
@@ -154,6 +173,8 @@ public struct LearningService: Sendable {
         _ = try await facts.pruneProposals(olderThan: current.addingTimeInterval(-Double(limits.proposalExpiryDays) * 86_400))
         _ = try await procedures.pruneProposals(olderThan: current.addingTimeInterval(-Double(limits.proposalExpiryDays) * 86_400))
         _ = try await outcomes.prune(olderThan: current.addingTimeInterval(-Double(limits.outcomeRetentionDays) * 86_400))
+        _ = try await arrangements?.declineUnanswered(
+            olderThan: current.addingTimeInterval(-Double(RoutineOfferRules.unansweredOfferDays) * 86_400))
         return try await procedures.retireUnused(since: current.addingTimeInterval(-Double(limits.procedureRetirementDays) * 86_400))
     }
 
@@ -162,7 +183,13 @@ public struct LearningService: Sendable {
     /// What the end of a conversation produced: facts kept quietly (each read back from the store) and the cards to show.
     public struct AfterConversation: Equatable, Sendable {
         public let kept: [LearnedFact]
+        /// At most one: a learned item, or else a saved routine offered on a schedule (`.routineOffer`).
         public let cards: [LearningCardItem]
+
+        public init(kept: [LearnedFact], cards: [LearningCardItem]) {
+            self.kept = kept
+            self.cards = cards
+        }
 
         public static let nothing = AfterConversation(kept: [], cards: [])
     }
@@ -179,7 +206,11 @@ public struct LearningService: Sendable {
             ? try await keepQuietlyAfterConversation(suggestions: suggestions, moment: moment)
             : []
         let cards = try await proposeAfterConversation(leftoverSuggestions: suggestions, moment: moment)
-        return AfterConversation(kept: kept, cards: cards)
+        // One card per conversation: a routine is offered on a schedule only when nothing else was.
+        guard cards.isEmpty, let offer = try await routineOffer(moment: moment),
+              let procedure = try await procedures.procedure(id: offer.procedureID)
+        else { return AfterConversation(kept: kept, cards: cards) }
+        return AfterConversation(kept: kept, cards: [.routineOffer(RoutineOffer(arrangement: offer, procedure: procedure))])
     }
 
     // MARK: Proposals
@@ -233,6 +264,89 @@ public struct LearningService: Sendable {
         let factRows = try await facts.list(status: nil).filter { $0.createdAt >= start && !$0.provenance.keptQuietly }.count
         let procedureRows = try await procedures.list(status: nil).filter { $0.createdAt >= start }.count
         return factRows + procedureRows
+    }
+
+    // MARK: Routines on a schedule
+
+    /// After a conversation with no other card: at most one saved routine offered on a schedule
+    /// (`RoutineOfferRules`), stored as `offered` and read back. Not with learning off, in a private conversation,
+    /// while connections are paused, in sensitive mode, with a step's connection off, or over today's card cap.
+    public func routineOffer(moment: LearningMoment) async throws -> RoutineArrangement? {
+        guard let arrangements, moment.learningOn, !moment.isPrivate, !moment.connectionsPaused, !moment.sensitiveMode else {
+            return nil
+        }
+        let current = now()
+        let start = calendar.startOfDay(for: current)
+        let existing = try await arrangements.list()
+        let offersToday = existing.filter { $0.createdAt >= start }.count
+        guard try await rowsCreatedToday(current) + offersToday < limits.proposalsPerDay else { return nil }
+        let environment = moment.environment
+        let events = try await outcomes.list(
+            since: current.addingTimeInterval(-Double(RoutineOfferRules.windowDays) * 86_400), limit: 5_000)
+        let saved = try await procedures.list(status: .confirmed)
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+        for procedure in saved where procedure.steps.allSatisfy({ environment.isToolOn($0.toolName) }) {
+            guard case .offer(let schedule) = RoutineOfferRules.evaluate(
+                procedure: procedure, events: events, existing: existing, now: current, calendar: calendar)
+            else { continue }
+            let offer = try RoutineArrangement(
+                scope: try RoutineScope(procedure: procedure), schedule: schedule, status: .offered, createdAt: current)
+            return try await arrangements.offer(offer)
+        }
+        return nil
+    }
+
+    /// Yes on the offer: reminders for `days` days (1 to 90), only if the routine is still the one offered.
+    public func acceptRoutineOffer(id: UUID, days: Int = RoutineArrangement.defaultDays) async throws -> RoutineArrangement {
+        guard let arrangements else { throw LearningStoreError.notFound(id) }
+        guard let offer = try await arrangements.arrangement(id: id) else { throw LearningStoreError.notFound(id) }
+        guard let procedure = try await procedures.procedure(id: offer.procedureID), offer.scope.matches(procedure) else {
+            throw RoutineArrangementError.routineChanged(id)
+        }
+        return try await arrangements.accept(id: id, days: days)
+    }
+
+    /// "No thanks": not offered again for `RoutineOfferRules.coolOffDays`.
+    public func declineRoutineOffer(id: UUID) async throws -> RoutineArrangement {
+        guard let arrangements else { throw LearningStoreError.notFound(id) }
+        return try await arrangements.decline(id: id)
+    }
+
+    /// One tap in Settings: stopped now, read back. The app then takes its reminders off the iPhone.
+    public func revokeRoutine(id: UUID) async throws -> RoutineArrangement {
+        guard let arrangements else { throw LearningStoreError.notFound(id) }
+        return try await arrangements.revoke(id: id)
+    }
+
+    /// Every arrangement, newest first; none where the store isn't open.
+    public func routineArrangements() async throws -> [RoutineArrangement] {
+        try await arrangements?.list() ?? []
+    }
+
+    /// The reminders that should be waiting on the iPhone now (`RoutineReminderPlan`).
+    public func routineReminders(
+        learningOn: Bool, connectionsPaused: Bool, language: NotificationLanguage
+    ) async throws -> [RoutineReminder] {
+        guard let arrangements else { return [] }
+        return RoutineReminderPlan.reminders(
+            arrangements: try await arrangements.list(), procedures: try await procedures.list(status: nil),
+            learningOn: learningOn, connectionsPaused: connectionsPaused, now: now(), language: language, calendar: calendar)
+    }
+
+    /// A plan ran: the active arrangement whose scope it fits records the run (read back). A plan outside the scope
+    /// voids the arrangement for that plan: it isn't counted as the arrangement's, and it never had any approval
+    /// from it (each step had its own card).
+    @discardableResult
+    public func arrangementRan(steps: [RoutineRunStep]) async throws -> RoutineArrangement? {
+        guard let arrangements else { return nil }
+        let current = now()
+        for arrangement in try await arrangements.list() where arrangement.check(steps, at: current) == .inScope {
+            guard let procedure = try await procedures.procedure(id: arrangement.procedureID),
+                  arrangement.isActive(at: current, procedure: procedure)
+            else { continue }
+            return try await arrangements.markRun(id: arrangement.id)
+        }
+        return nil
     }
 
     // MARK: Quiet memory
@@ -303,14 +417,17 @@ public struct LearningService: Sendable {
         switch item {
         case .fact(let fact): .fact(try await facts.confirm(id: fact.id, exactText: fact.value))
         case .procedure(let procedure): .procedure(try await procedures.confirm(id: procedure.id, exactTrigger: procedure.triggerText))
+        case .routineOffer(let offer):
+            .routineOffer(RoutineOffer(arrangement: try await acceptRoutineOffer(id: offer.arrangement.id), procedure: offer.procedure))
         }
     }
 
-    /// "Never this".
+    /// "Never this" ("No thanks" on a routine offer).
     public func reject(_ item: LearningCardItem) async throws {
         switch item {
         case .fact(let fact): _ = try await facts.reject(id: fact.id)
         case .procedure(let procedure): _ = try await procedures.reject(id: procedure.id)
+        case .routineOffer(let offer): _ = try await declineRoutineOffer(id: offer.arrangement.id)
         }
     }
 
@@ -350,18 +467,22 @@ public struct LearningService: Sendable {
     /// sequence, if any, counts as used. Returns it when it was marked (read back).
     public func planRan(tools: [String]) async throws -> Procedure? {
         guard let match = try await procedures.list(status: .confirmed).first(where: { $0.steps.map(\.toolName) == tools }) else { return nil }
-        return try await procedures.markUsed(id: match.id)
+        let used = try await procedures.markUsed(id: match.id)
+        // Tool names only: a routine with a fixed value needs the arguments, so its arrangement isn't counted here.
+        try await arrangementRan(steps: tools.map { RoutineRunStep(tool: $0) })
+        return used
     }
 
     // MARK: Delete
 
-    /// Everything learned and every outcome event. Each table is emptied and read back.
+    /// Everything learned, every routine arrangement and every outcome event. Each table is emptied and read back.
     public func deleteAll() async throws {
+        try await arrangements?.deleteAll()
         try await facts.deleteAll()
         try await procedures.deleteAll()
         try await outcomes.deleteAll()
         let left = try await facts.list(status: nil).count + procedures.list(status: nil).count
-            + outcomes.list(since: .distantPast, limit: 1).count
+            + outcomes.list(since: .distantPast, limit: 1).count + (arrangements?.list().count ?? 0)
         guard left == 0 else { throw LearningStoreError.verificationFailed }
     }
 

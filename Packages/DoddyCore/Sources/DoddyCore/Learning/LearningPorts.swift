@@ -87,6 +87,24 @@ public protocol OutcomeEventRepository: Sendable {
     func export() async throws -> Data
 }
 
+/// Routines offered on a schedule (`RoutineArrangement`). Every write is one transaction, read back; a returned
+/// arrangement is what the store holds. Deleting a routine deletes its arrangements (foreign key).
+public protocol RoutineArrangementRepository: Sendable {
+    /// Stores a new offer. Only an `.offered` arrangement is accepted.
+    func offer(_ arrangement: RoutineArrangement) async throws -> RoutineArrangement
+    func accept(id: UUID, days: Int) async throws -> RoutineArrangement
+    func decline(id: UUID) async throws -> RoutineArrangement
+    func revoke(id: UUID) async throws -> RoutineArrangement
+    func markRun(id: UUID) async throws -> RoutineArrangement
+    func arrangement(id: UUID) async throws -> RoutineArrangement?
+    /// Newest first, every status.
+    func list() async throws -> [RoutineArrangement]
+    /// Offers created before `before` and still unanswered become declined. Returns how many.
+    func declineUnanswered(olderThan before: Date) async throws -> Int
+    func deleteAll() async throws
+    func export() async throws -> Data
+}
+
 /// The one metric (design §6): corrections in the last seven days, computed on the iPhone.
 public enum OutcomeMetrics {
     public static let week: TimeInterval = 7 * 86_400

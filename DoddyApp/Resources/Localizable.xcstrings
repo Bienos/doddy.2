@@ -104,6 +104,17 @@
         }
       }
     },
+    "%@ at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ o %@"
+          }
+        }
+      }
+    },
     "%@ bpm": {
       "extractionState": "manual",
       "localizations": {
@@ -3064,6 +3075,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odebrany skrót dowodzi, że droga dotarła do Doddy’ego. Potem sam mówisz, czy uruchomiło go podwójne stuknięcie w tył."
+          }
+        }
+      }
+    },
+    "A reminder at these times for 30 days. Each step still asks you first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypomnienie w tych porach przez 30 dni. Każdy krok i tak najpierw zapyta cię o zgodę."
           }
         }
       }
@@ -9468,6 +9490,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Najwyżej %lld min"
+          }
+        }
+      }
+    },
+    "At these times Doddy only reminds you. Nothing is done on its own: ask for the routine and every step shows you its card and waits for your yes. Stop ends the reminders at once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tych porach Doddy tylko ci przypomina. Nic nie dzieje się samo: poproś o rutynę, a każdy krok pokaże ci kartę i poczeka na twoje „tak”. Zatrzymaj kończy przypomnienia od razu."
           }
         }
       }
@@ -27948,6 +27981,17 @@
         }
       }
     },
+    "Done. Doddy will remind you for 30 days. You can stop it in Settings, What I've learned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gotowe. Doddy będzie przypominał przez 30 dni. Możesz to wyłączyć w Ustawieniach, w Czego się nauczyłem."
+          }
+        }
+      }
+    },
     "Done. The result is waiting in Messages.": {
       "extractionState": "manual",
       "localizations": {
@@ -29473,6 +29517,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "每天"
+          }
+        }
+      }
+    },
+    "Every day at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codziennie o %@"
           }
         }
       }
@@ -49448,6 +49503,17 @@
         }
       }
     },
+    "No thanks": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie, dziękuję"
+          }
+        }
+      }
+    },
     "No tips, streaks or marketing. No badge on the app icon.": {
       "extractionState": "manual",
       "localizations": {
@@ -55541,6 +55607,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "W konkretny dzień"
+          }
+        }
+      }
+    },
+    "On a schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Według harmonogramu"
           }
         }
       }
@@ -66307,6 +66384,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przypominać o urodzinach, które wybierzesz w Ustawienia, Urodziny"
+          }
+        }
+      }
+    },
+    "Remind you on a schedule?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypominać ci o tym regularnie?"
           }
         }
       }
@@ -106129,6 +106217,17 @@
         }
       }
     },
+    "Yes, remind me": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak, przypominaj"
+          }
+        }
+      }
+    },
     "Yes, still true": {
       "extractionState": "manual",
       "localizations": {
@@ -106762,6 +106861,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在三个不同的日子按这个顺序做了这些事。保存后，你可以按名称向 Doddy 请求。每一步每次都仍会先问你。"
+          }
+        }
+      }
+    },
+    "You did this routine on three different days lately. Doddy can remind you at these times for the next 30 days. A reminder does nothing on its own: when you ask for the routine, every step still shows you its card and waits for your yes. Stop it any time in Settings, What I've learned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnio zrobiłeś to w trzech różnych dniach. Doddy może przypominać ci o tym w tych porach przez następne 30 dni. Przypomnienie samo niczego nie robi: kiedy poprosisz o tę rutynę, każdy krok i tak najpierw pokaże ci kartę i poczeka na twoje „tak”. Możesz to wyłączyć w dowolnej chwili w Ustawieniach, w Czego się nauczyłem."
           }
         }
       }

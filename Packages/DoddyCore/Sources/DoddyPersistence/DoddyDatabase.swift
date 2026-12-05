@@ -498,6 +498,12 @@ public final class DoddyDatabase: Sendable {
         migrator.registerMigration("v25_memory_vectors") { db in
             try SQLiteMemoryRepository.createMemoryVectors(db)
         }
+        // A saved routine offered on a schedule (`RoutineArrangement`): its scope, its schedule and the person's answer.
+        // A reminder, never an approval. Deleted with its routine (ON DELETE CASCADE) and by Delete all / Erase
+        // everything. A new table only: no existing row changes. SQL in `SQLiteRoutineArrangementRepository.swift`.
+        migrator.registerMigration("v26_routine_arrangements") { db in
+            try SQLiteRoutineArrangementRepository.createTable(db)
+        }
         return migrator
     }
 
