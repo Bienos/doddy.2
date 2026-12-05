@@ -25,12 +25,21 @@ export interface Database extends Queryable {
   /** PGlite only: a copy of the whole database as it is now, to start another one from (`DatabaseOptions.template`). */
   dump?(): Promise<Blob>;
   /**
-   * Runs `fn` in one SERIALIZABLE transaction and commits, or rolls back on any error. A
-   * serialization conflict with a concurrent transaction is retried a few times, so callers see the
-   * same all-or-nothing behaviour SQLite's single writer gave.
+   * Runs `fn` in one transaction and commits, or rolls back on any error. SERIALIZABLE unless the
+   * caller asks for READ COMMITTED, which is only for work that is safe on its own, such as a
+   * conditional upsert. A serialization conflict with a concurrent transaction is retried a few
+   * times after a short random wait, so callers see the same all-or-nothing behaviour SQLite's
+   * single writer gave.
    */
-  transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T>;
   close(): Promise<void>;
+}
+
+export type Isolation = "serializable" | "read committed";
+
+export interface TransactionOptions {
+  /** Default "serializable". */
+  isolation?: Isolation | undefined;
 }
 
 export interface DatabaseOptions {
@@ -42,6 +51,8 @@ export interface DatabaseOptions {
   dataDir?: string | undefined;
   /** PGlite only, in memory: start from a copy made by `Database.dump()` instead of an empty database. */
   template?: Blob | undefined;
+  /** Where retried and failed serialization conflicts are reported. Default: one JSON line on stdout, like the access log. */
+  log?: ((line: Record<string, unknown>) => void) | undefined;
 }
 
 const SERIALIZATION_FAILURE = new Set(["40001", "40P01"]);
@@ -51,13 +62,26 @@ const SERIALIZATION_FAILURE = new Set(["40001", "40P01"]);
  */
 const SESSION_SETUP = `SET search_path TO ${SCHEMA}; SET statement_timeout = 10000`;
 const MAX_TX_TRIES = 5;
+const ISOLATION_SQL: Record<Isolation, string> = { serializable: "SERIALIZABLE", "read committed": "READ COMMITTED" };
+
+/**
+ * The wait before retry number `attempt` (1 for the first retry): exponential from 5 ms, capped at
+ * 50 ms, with full jitter so transactions that collided don't collide again in step.
+ */
+export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
+  return Math.floor(random() * Math.min(50, 5 * 2 ** (attempt - 1)));
+}
+
+const defaultLog = (line: Record<string, unknown>) => {
+  process.stdout.write(`${JSON.stringify(line)}\n`);
+};
 
 // int8 columns hold millisecond timestamps and counters, far below 2^53: read them as numbers.
 const INT8_OID = 20;
 pg.types.setTypeParser(INT8_OID, (value: string) => Number(value));
 
 export async function openDatabase(options: DatabaseOptions): Promise<Database> {
-  return options.url ? openPostgres(options.url, options.caCert) : openPglite(options.dataDir, options.template);
+  return options.url ? openPostgres(options.url, options.caCert, options.log ?? defaultLog) : openPglite(options.dataDir, options.template);
 }
 
 // ------------------------------------------------------------------ hosted Postgres
@@ -71,7 +95,7 @@ export function withoutTlsParams(url: string): string {
   return parsed.toString();
 }
 
-async function openPostgres(url: string, caCert: string | undefined): Promise<Database> {
+async function openPostgres(url: string, caCert: string | undefined, log: (line: Record<string, unknown>) => void): Promise<Database> {
   const local = /^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
   const pool = new pg.Pool({
     connectionString: withoutTlsParams(url),
@@ -100,12 +124,13 @@ async function openPostgres(url: string, caCert: string | undefined): Promise<Da
         client.release();
       }
     },
-    async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    async transaction<T>(fn: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T> {
+      const isolation = options?.isolation ?? "serializable";
       for (let attempt = 1; ; attempt++) {
         const client = await pool.connect();
         try {
           await client.query(SESSION_SETUP);
-          await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
+          await client.query(`BEGIN ISOLATION LEVEL ${ISOLATION_SQL[isolation]}`);
           const tx: Queryable = { query: <R>(sql: string, params?: readonly unknown[]) => run<R>(client, sql, params) };
           const result = await fn(tx);
           await client.query("COMMIT");
@@ -113,11 +138,16 @@ async function openPostgres(url: string, caCert: string | undefined): Promise<Da
         } catch (error) {
           await client.query("ROLLBACK").catch(() => {});
           const code = (error as { code?: unknown }).code;
-          if (typeof code === "string" && SERIALIZATION_FAILURE.has(code) && attempt < MAX_TX_TRIES) continue;
-          throw error;
+          if (typeof code !== "string" || !SERIALIZATION_FAILURE.has(code)) throw error;
+          // Contention is reported so the owner can see it. The line names no user, query or value.
+          const retry = attempt < MAX_TX_TRIES;
+          log({ level: retry ? "warn" : "error", event: retry ? "db_conflict_retry" : "db_conflict_gave_up", code, attempt, isolation });
+          if (!retry) throw error;
         } finally {
           client.release();
         }
+        // Released first, so the wait doesn't hold one of the pool's few connections.
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
       }
     },
     async close() {
@@ -145,10 +175,10 @@ async function openPglite(dataDir: string | undefined, template?: Blob): Promise
   return {
     kind: "pglite",
     query: <T>(sql: string, params?: readonly unknown[]) => run<T>(lite, sql, params),
-    async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    async transaction<T>(fn: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T> {
       // PGlite has one connection and runs one transaction at a time, so there is nothing to retry.
       return lite.transaction(async (inner) => {
-        await inner.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+        await inner.query(`SET TRANSACTION ISOLATION LEVEL ${ISOLATION_SQL[options?.isolation ?? "serializable"]}`);
         return fn({ query: <R>(sql: string, params?: readonly unknown[]) => run<R>(inner, sql, params) });
       });
     },

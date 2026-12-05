@@ -1301,21 +1301,35 @@ export class Store {
    * incremented or none are. Counters live in the database, so they survive restarts.
    */
   reserveUsage(checks: readonly { counter: string; period: string; limit: number }[], units: number): Promise<boolean> {
-    return this.db.transaction((tx) => this.reserveUsageIn(tx, checks, units));
+    // Each counter is taken by one conditional upsert, which needs no SERIALIZABLE to stay under its
+    // limit. READ COMMITTED spares the server-wide counters every request writes (`service:calls` and
+    // the like) the aborts and retries a read-then-write gets under SERIALIZABLE.
+    return this.db.transaction((tx) => this.reserveUsageIn(tx, checks, units), { isolation: "read committed" });
   }
 
   /** `reserveUsage` inside a transaction the caller already has, so it can be one step of a larger all-or-nothing one. */
   private async reserveUsageIn(tx: Queryable, checks: readonly { counter: string; period: string; limit: number }[], units: number): Promise<boolean> {
+    // The first insert of a counter isn't conditional, so a reservation bigger than a whole limit is refused before anything is written.
+    if (checks.some((c) => units > c.limit)) return false;
+    const taken: { counter: string; period: string }[] = [];
     for (const c of checks) {
-      const row = await this.one<{ count: number }>(tx, "SELECT count FROM usage WHERE counter = $1 AND period = $2", [c.counter, c.period]);
-      if ((row?.count ?? 0) + units > c.limit) return false;
-    }
-    for (const c of checks) {
-      await tx.query(
+      // Adds the units only while the total stays within the limit; the row lock makes the check and the write one step.
+      const result = await tx.query(
         `INSERT INTO usage (counter, period, count) VALUES ($1, $2, $3)
-         ON CONFLICT (counter, period) DO UPDATE SET count = usage.count + EXCLUDED.count`,
-        [c.counter, c.period, units],
+         ON CONFLICT (counter, period) DO UPDATE SET count = usage.count + EXCLUDED.count
+         WHERE usage.count + EXCLUDED.count <= $4::bigint
+         RETURNING count`,
+        [c.counter, c.period, units, c.limit],
       );
+      if (result.rows.length === 0) {
+        // All or nothing: give back what this call already took, in the same transaction, so the
+        // counters are unchanged whether or not the caller's larger transaction goes on to commit.
+        for (const t of taken) {
+          await tx.query("UPDATE usage SET count = count - $1 WHERE counter = $2 AND period = $3", [units, t.counter, t.period]);
+        }
+        return false;
+      }
+      taken.push(c);
     }
     return true;
   }
