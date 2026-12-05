@@ -75,3 +75,71 @@ public enum OutcomeRecorder {
 extension ActivityOutcome {
     var isLookup: Bool { self == .lookedUp }
 }
+
+/// How one tool's cards went over a span of days, counted on the iPhone from the outcome events
+/// (DOD-09). Tool names and counts only: no request, no text, nothing that leaves the phone.
+public struct ToolOutcomeTally: Equatable, Sendable {
+    public let toolName: String
+    /// The card was approved and the change was done (or a look-up was answered): `completed`.
+    public var completed: Int
+    /// "No" on the card: `declined`.
+    public var declined: Int
+    /// Undo on a "What Doddy did" entry: `corrected` with `undo`.
+    public var undone: Int
+    /// A step changed on the card before it ran, or the same tool asked again within the redo
+    /// window: `corrected` with `changed_step`, and `redone`.
+    public var corrected: Int
+    public var lastCompletedAt: Date?
+    /// The newest decline, undo or correction.
+    public var lastRejectionAt: Date?
+    public var lastUndoneAt: Date?
+
+    public init(
+        toolName: String, completed: Int = 0, declined: Int = 0, undone: Int = 0, corrected: Int = 0,
+        lastCompletedAt: Date? = nil, lastRejectionAt: Date? = nil, lastUndoneAt: Date? = nil
+    ) {
+        self.toolName = toolName
+        self.completed = completed
+        self.declined = declined
+        self.undone = undone
+        self.corrected = corrected
+        self.lastCompletedAt = lastCompletedAt
+        self.lastRejectionAt = lastRejectionAt
+        self.lastUndoneAt = lastUndoneAt
+    }
+
+    /// Every way the user said no to this tool: declined, undone or corrected.
+    public var rejections: Int { declined + undone + corrected }
+}
+
+/// Counts per tool name from the outcome events. A `cancelled` card (unanswered, timed out) is
+/// not counted: nobody said no. Events without a tool name (capability gaps, "that's wrong" on
+/// a learned item) are not counted either.
+public enum ToolOutcomeCounts {
+    /// Events from `since` up to `now`, keyed by tool name.
+    public static func tally(_ events: [OutcomeEvent], since: Date, now: Date) -> [String: ToolOutcomeTally] {
+        var tallies: [String: ToolOutcomeTally] = [:]
+        for event in events where event.createdAt >= since && event.createdAt <= now {
+            guard let tool = event.detail.toolName else { continue }
+            var tally = tallies[tool] ?? ToolOutcomeTally(toolName: tool)
+            let at = event.createdAt
+            switch event.kind {
+            case .completed:
+                tally.completed += 1
+                tally.lastCompletedAt = max(tally.lastCompletedAt ?? at, at)
+            case .declined:
+                tally.declined += 1
+            case .corrected where event.detail.correction == .undo:
+                tally.undone += 1
+                tally.lastUndoneAt = max(tally.lastUndoneAt ?? at, at)
+            case .corrected, .redone:
+                tally.corrected += 1
+            case .cancelled, .capabilityGap:
+                continue
+            }
+            if event.kind != .completed { tally.lastRejectionAt = max(tally.lastRejectionAt ?? at, at) }
+            tallies[tool] = tally
+        }
+        return tallies
+    }
+}

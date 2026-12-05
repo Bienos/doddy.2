@@ -65,6 +65,8 @@ Rules the code enforces at each arrow:
 ### 4.2 Procedures
 A procedure is proposed when the outcome events show the **same ordered sequence of two to five allowed tools** (`PlanTool.allowed`, the ADR-204 allowlist, nothing wider) completed on three or more separate days within 30 days. The proposal names the steps, which parameters are fixed (identical every time, e.g. the alarm time) and which are **asked** (differed every time, e.g. the reminder title). The user names the trigger on the card; Doddy suggests one from the first user sentence of the most recent episode.
 
+Declines, undos and corrections hold a sequence back (DOD-09, DOD-10; `ProcedureDetector.holdBack`, counts from `ToolOutcomeCounts`, per tool name over the same 30 days). For each step's tool: an undo in the last 14 days holds it back; a no after the tool last completed holds it back; and completions must be more than three times its declines, undos and corrections (one no takes four completions, two take seven). `cancelled` (unanswered) is not a no. These rules only remove a proposal: a no never adds evidence, changes which days are the evidence, or brings a card sooner.
+
 A procedure never contains: a look-up (look-ups run first with the ordinary tools, as plans do today), a tool that leaves the app (Maps, Shortcuts, Messages draft, as plans today), a tool whose connection is off, a free-text parameter copied from tool output or web content.
 
 ### 4.3 Outcome events

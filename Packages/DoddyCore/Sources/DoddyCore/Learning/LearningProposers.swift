@@ -71,10 +71,50 @@ public enum ProcedureStepTemplates {
 }
 
 /// Proposes a procedure when the same ordered sequence of allowed tools was completed in one
-/// conversation on three or more separate days within 30 days (design §4.2).
+/// conversation on three or more separate days within 30 days (design §4.2), and the user has
+/// not been saying no to its steps (`holdBack`, DOD-09).
 public enum ProcedureDetector {
     public static let minDays = 3
     public static let windowDays = 30
+    /// An undo of a step's tool holds the sequence back this long, whatever else happened.
+    public static let undoCoolOffDays = 14
+    /// Each step's tool needs more than this many completions per decline, undo or correction.
+    public static let rejectionMargin = 3
+
+    /// Why a repeated sequence is not proposed even though it has the days.
+    public enum HoldBack: Equatable, Sendable {
+        /// A step's tool was undone within `undoCoolOffDays`.
+        case undoCoolOff(tool: String)
+        /// A step's tool was declined, undone or corrected after it last completed: the user's
+        /// latest word on it was no.
+        case latestWasNo(tool: String)
+        /// A step's tool has no more than `rejectionMargin` completions per rejection in the window.
+        case notEnoughYes(tool: String)
+    }
+
+    /// The rules that turn declines, undos and corrections into fewer routine cards (DOD-09,
+    /// DOD-10). Each step's tool is checked against its counts over the detector's 30 days
+    /// (`ToolOutcomeCounts`); the first rule that holds wins:
+    /// 1. Undone in the last `undoCoolOffDays` days: held back until the cool-off has passed.
+    /// 2. Its newest outcome is a no (declined, undone, corrected after its last completion):
+    ///    held back until the user has said yes to that tool again.
+    /// 3. Completions must be more than `rejectionMargin` times its declines, undos and
+    ///    corrections: with one decline it takes four completions, with two, seven.
+    /// These only ever remove a proposal. A no never adds evidence, never changes which days are
+    /// the evidence, and never brings a card forward, so a decline cannot become a nag. A
+    /// `cancelled` (unanswered) card is not a no and is not counted.
+    public static func holdBack(
+        _ tools: [String], tallies: [String: ToolOutcomeTally], now: Date
+    ) -> HoldBack? {
+        let coolOffStart = now.addingTimeInterval(-Double(undoCoolOffDays) * 86_400)
+        for tool in tools {
+            guard let tally = tallies[tool], tally.rejections > 0 else { continue }
+            if let undone = tally.lastUndoneAt, undone > coolOffStart { return .undoCoolOff(tool: tool) }
+            if let no = tally.lastRejectionAt, no > (tally.lastCompletedAt ?? .distantPast) { return .latestWasNo(tool: tool) }
+            if tally.completed <= rejectionMargin * tally.rejections { return .notEnoughYes(tool: tool) }
+        }
+        return nil
+    }
 
     /// `existingSequences` are the tool sequences of every procedure row, whatever its status:
     /// a sequence the user said no to, or retired, is not proposed again when a later day
@@ -100,8 +140,10 @@ public enum ProcedureDetector {
             let day = calendar.startOfDay(for: sorted[0].createdAt)
             sequences[tools, default: []].append(Episode(day: day, ids: sorted.map(\.id.uuidString), at: sorted[0].createdAt))
         }
+        let tallies = ToolOutcomeCounts.tally(events, since: since, now: now)
         var proposals: [LearningProposal] = []
         for (tools, episodes) in sequences.sorted(by: { $0.key.joined(separator: ">") < $1.key.joined(separator: ">") }) {
+            guard holdBack(tools, tallies: tallies, now: now) == nil else { continue }
             // One episode per day, the newest days first.
             var byDay: [Date: Episode] = [:]
             for episode in episodes where byDay[episode.day].map({ episode.at > $0.at }) ?? true { byDay[episode.day] = episode }
