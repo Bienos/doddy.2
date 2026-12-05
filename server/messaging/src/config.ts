@@ -8,6 +8,7 @@ import { DEFAULT_NEW_ACCOUNT_HOURS, DEFAULT_NEW_ACCOUNT_POOL } from "./serverUsa
 import { parseAffiliateRules, type AffiliateRule } from "./shopping/affiliate.js";
 import { parseSearchShops, type SearchShop } from "./deals/further.js";
 import { KIWI_DEFAULT_URL } from "./fares/kiwi.js";
+import { DEFAULT_ROUTINE_PUSHES_PER_DAY } from "./proactiveGate.js";
 import { z } from "zod";
 import { MAX_KEY_VERSION } from "./crypto.js";
 import { deployedBecause } from "./deployment.js";
@@ -104,6 +105,10 @@ const schema = z.object({
   // Notifications Doddy sends unasked (src/reachOut.ts: a task, a call, a file or a watch he follows has news) per
   // account per UTC day. Past it the result waits in the app. 0: none at all. The default is the owner's to change.
   UNASKED_PUSHES_DAILY_PER_ACCOUNT: z.coerce.number().int().min(0).max(100).default(DEFAULT_UNASKED_PUSHES_PER_DAY),
+  // Of those, routine items (a story on the radar, a leaflet deal, a price watch; src/proactiveGate.ts) that may
+  // interrupt per account per UTC day; the rest wait for the daily brief. Never above the line before. Results the user
+  // waits for and items with a deadline are not counted here. The default is the owner's to change.
+  PROACTIVE_PUSHES_DAILY_PER_ACCOUNT: z.coerce.number().int().min(0).max(100).default(DEFAULT_ROUTINE_PUSHES_PER_DAY),
   OUTBOUND_CALLS_DAILY_PER_SERVER: z.coerce.number().int().min(1).max(10000).default(20),
   // Calls to Doddy's number put through per account (a rolling 24 hours, like "call me") and for the server per UTC
   // day; the server's count includes forwarded call-backs. Past either, the caller hears a fixed line.
@@ -576,6 +581,8 @@ export interface Config {
   quietHours: QuietHours;
   /** Unasked notifications per account per UTC day (src/reachOut.ts). */
   unaskedPushesPerDay: number;
+  /** Routine unasked items that may interrupt per account per UTC day (src/proactiveGate.ts), under the line above. */
+  routinePushesPerDay: number;
   taskCalls?: TaskCallConfig;
   /** The workspace post-call webhook's HMAC secret, also when task calls are off (phone-line recaps use it). */
   elevenLabsWebhookSecret?: string;
@@ -712,6 +719,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       end: e.QUIET_HOURS_END ? parseClock(e.QUIET_HOURS_END)! : QUIET_HOURS_DEFAULT.end,
     },
     unaskedPushesPerDay: e.UNASKED_PUSHES_DAILY_PER_ACCOUNT,
+    routinePushesPerDay: e.PROACTIVE_PUSHES_DAILY_PER_ACCOUNT,
     elevenLabsWebhookSecret: e.ELEVENLABS_WEBHOOK_SECRET,
     mainVoiceAgentId: e.ELEVENLABS_MAIN_AGENT_ID,
     taskCalls: withBookAgent(all<Omit<TaskCallConfig, "bookAgentId" | "orderAgentId" | "tellAgentId">>({

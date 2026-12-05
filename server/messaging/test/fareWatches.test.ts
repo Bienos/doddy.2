@@ -296,20 +296,18 @@ describe("fare watches", { skip: dbSkip }, () => {
     };
     for (let i = 0; i < MIN_OBSERVATIONS; i++) assert.deepEqual(await check(500), { too_few_observations: 1 });
     assert.deepEqual(await check(400), { not_below_typical: 1 }, "20% under is not clearly a deal");
-    assert.deepEqual(await check(360), { deal_found: 1, pushed: 1 });
+    // A deal under the usual price, with no limit of the user's, is a routine item: the gate (proactiveGate.ts) holds it
+    // for the daily brief, and it waits in the app. Each is told (to the app) once.
+    assert.deepEqual(await check(360), { deal_found: 1, app_only: 1 });
     assert.deepEqual(await check(350, "2027-02-19"), { repeat: 1 }, "not 10% under the deal already found");
-    assert.deepEqual(await check(320, "2027-02-19"), { deal_found: 1, pushed: 1 });
+    assert.deepEqual(await check(320, "2027-02-19"), { deal_found: 1, app_only: 1 });
     const lastCheck = w.clock.now;
-    assert.deepEqual(await check(280, "2027-02-20"), { deal_found: 1, pushed: 1 });
-    assert.equal((await w.messages()).length, 3);
-
-    // The test's clock runs ahead of the database's: send what was queued now.
-    await db.query("UPDATE outbound_messages SET send_at = now()");
-    await dispatchDue(db, { push: w.push, sms: w.sms, cipher: testCipher });
-    assert.equal(w.push.sent.length, 3);
-    assert.equal(w.push.sent[0]!.body, "Cena lotu, który obserwujesz, spadła. Szczegóły w aplikacji Doddy. Nic nie zostało zarezerwowane.");
-    assert.equal(w.push.sent[0]!.body.includes("Barcelona"), false, "the lock screen never shows the route");
-    assert.deepEqual(w.push.sent[0]!.data, { kind: "fare-watch" });
+    assert.deepEqual(await check(280, "2027-02-20"), { deal_found: 1, app_only: 1 });
+    assert.equal((await w.messages()).length, 0);
+    const decisions = await db.query<{ reason: string; decision: string; rule: string }>(
+      "SELECT reason, decision, rule FROM proactive_decisions WHERE source = 'fare_watch' AND account_id = $1", [w.me.accountId]);
+    assert.deepEqual(decisions.rows, Array(3).fill({ reason: "fare_below_typical", decision: "brief", rule: "routine" }));
+    assert.deepEqual((await db.query("SELECT DISTINCT told_by FROM fare_deals WHERE watch_id = $1", [made.id])).rows, [{ told_by: "app" }]);
 
     const list = (await w.api("GET", "/v1/fare-watches")).json() as { watches: { id: string; checks: number; lowestSeenPln: number; latestDeal: Record<string, unknown> }[] };
     assert.equal(list.watches.length, 1);
@@ -336,6 +334,15 @@ describe("fare watches", { skip: dbSkip }, () => {
     w.kiwi.next.push([option(290)]);
     assert.deepEqual(await checkFareWatches(w.ctx), { repeat: 1 });
     assert.equal((await w.messages()).length, 1);
+    // Under the user's own limit is worth a notification within the day's budget (proactiveGate.ts, high_value).
+    assert.deepEqual((await db.query("SELECT reason, decision, rule FROM proactive_decisions WHERE account_id = $1", [w.me.accountId])).rows,
+      [{ reason: "fare_below_limit", decision: "push", rule: "high_value" }]);
+    // The test's clock runs ahead of the database's: send what was queued now.
+    await db.query("UPDATE outbound_messages SET send_at = now() WHERE account_id = $1", [w.me.accountId]);
+    await dispatchDue(db, { push: w.push, sms: w.sms, cipher: testCipher });
+    assert.equal(w.push.sent.length, 1);
+    assert.equal(w.push.sent[0]!.body.includes("Barcelona"), false, "the lock screen never shows the route");
+    assert.deepEqual(w.push.sent[0]!.data, { kind: "fare-watch" });
     // A cheaper one an hour after a message: over the day's cap, so it waits in the app.
     w.advance(-DAY + HOUR);
     await db.query("UPDATE fare_watches SET next_check_at = $1", [w.clock.now]);

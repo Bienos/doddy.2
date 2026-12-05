@@ -15,6 +15,7 @@
     "start:op": "op run --env-file=.env.op -- node --env-file-if-exists=.env dist/src/index.js",
     "worker": "node dist/src/worker.js",
     "verdicts:digest": "node scripts/verdicts-digest.mjs",
+    "proactive:digest": "node scripts/proactive-digest.mjs",
     "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 dist/test/*.test.js"
   },
   "dependencies": {

@@ -235,7 +235,7 @@ async function buildAndStore(ctx: TaskCallContext, r: ResultRow) {
     }
     // Never the answer itself: only that one is waiting (a notification, or a text when none can reach the user).
     await reachOut(c, {
-      accountId: r.account_id, source: "call_result", pushKey: `call-result:${r.attempt_id}`, textKey: `call-result-text:${r.attempt_id}`,
+      accountId: r.account_id, reason: "call_answered", pushKey: `call-result:${r.attempt_id}`, textKey: `call-result-text:${r.attempt_id}`,
       pushBody: "Doddy skończył rozmowę. Odpowiedź czeka w aplikacji.", textBody: "Doddy: skończyłem rozmowę. Odpowiedź czeka w aplikacji.",
       now, cipher: ctx.cipher, pushConfigured: !!ctx.push,
     });

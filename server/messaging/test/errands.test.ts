@@ -398,6 +398,8 @@ describe("errands against real Postgres", { skip: dbSkip }, () => {
     assert.deepEqual([got.state, got.failure], ["failed", "interrupted"]);
     assert.equal(await researchNext(w.ctx), undefined);
     assert.equal(w.researcher!.tasks.length, 0);
+    // The test's clock follows the real one, so in Warsaw's quiet hours the push is held until 08:00: send it now.
+    await db.query("UPDATE outbound_messages SET send_at = now() WHERE account_id = $1", [w.accountId]);
     await dispatchDue(db, { push: w.push, cipher: testCipher });
     assert.deepEqual(w.push.sent.map((p) => p.body), ["Nie udało się dokończyć sprawy."]);
 

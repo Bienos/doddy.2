@@ -18,7 +18,7 @@ const db = createPool(config.databaseUrl);
 await migrateOrExit(db, log);
 const providers = providersFrom(config);
 // Unasked notifications per day and quiet hours for Doddy reaching the user on his own (src/reachOut.ts).
-configureReachOut({ pushesPerDay: config.unaskedPushesPerDay, quietHours: config.quietHours });
+configureReachOut({ pushesPerDay: config.unaskedPushesPerDay, routinePushesPerDay: config.routinePushesPerDay, quietHours: config.quietHours });
 const {
   push, sms, phoneAgentVoice, phoneAgentId, cipher, news, taskCalls, errands, studio, watches, limits, deleter, taskDeleter, deleteAfterMinutes,
 } = providers;

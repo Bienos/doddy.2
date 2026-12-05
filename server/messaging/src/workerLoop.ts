@@ -33,6 +33,7 @@ import { checkDealWatches, tellDealWatches, tidyDealWatches, type DealWatchConte
 import type { ReadChain } from "./deals/types.js";
 import { checkFareWatches, tidyFareWatches, type FareWatchContext } from "./fares/fareWatches.js";
 import { pruneVoiceVerdicts } from "./voiceVerdicts.js";
+import { pruneProactiveDecisions } from "./proactiveGate.js";
 
 import { log } from "./log.js";
 
@@ -343,10 +344,11 @@ async function dispatchLoop(
         const radarHits = await pruneRadarHits(db);
         const fileWatches = await pruneFileWatches(db);
         const voiceVerdicts = await pruneVoiceVerdicts(db); // the main agent's scoring verdicts past 30 days
-        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes || news || radarHits || fileWatches || voiceVerdicts) {
+        const proactiveDecisions = await pruneProactiveDecisions(db); // the gate's decisions past 30 days (codes only)
+        if (sessions || pruned || deletions || reasons || deliveries || dialLog || routes || news || radarHits || fileWatches || voiceVerdicts || proactiveDecisions) {
           log("tidied", {
             sessions, newsCacheRows: pruned, deletionRows: deletions, callReasons: reasons, deliveryRows: deliveries, dialLogRows: dialLog,
-            callbackRoutes: routes, newsRows: news, radarHits, fileWatches, voiceVerdicts,
+            callbackRoutes: routes, newsRows: news, radarHits, fileWatches, voiceVerdicts, proactiveDecisions,
           });
         }
       }
