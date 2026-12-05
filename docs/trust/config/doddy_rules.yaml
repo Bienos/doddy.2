@@ -167,6 +167,18 @@ memory_policy:
   require_user_visible_provenance: true
   allow_user_edit_and_delete: true
   deletion_claim_requires_storage_confirmation: true
+  # Quiet memory (decision docs/decisions/2026-11-14-quiet-memory.md, switched on in the app on 5 Dec 2026; DOD-06):
+  # with "Learn from how I use Doddy" and "Remember what I tell you about myself" both on (both off by default), what
+  # the person said about themselves is kept as a confirmed learned fact without a card, on the iPhone only, read back
+  # from the store, marked kept_quietly and listed in Settings, where it can be deleted. A fact never takes both paths:
+  # with quiet memory off it is offered on a card and kept only on Save (LearningService.afterConversation).
+  quiet_learning: {requires: [learning_on, keeps_quietly], default: off, per_conversation_max: 3, per_day_max: 10, private_conversations: never, sensitive_filter: same_as_cards, announced: false, visible_and_deletable: true}
+  # A newer fact that changes an older one retires it, never deletes it: kept with the date and the newer fact's id
+  # (learned_facts.replaced_by_id, migration v24), shown under History, deletable, and never sent to the voice agent.
+  # A fact past its review date is not used as true; one at most is offered for "still true?" per conversation, and only
+  # the person's answer in Settings renews or retires it (DOD-02, DOD-09, DOD-10).
+  changed_fact: retire_with_link_to_newer
+  past_review_fact: not_used_until_reconfirmed
   unrelated_sensitive_recall: forbidden
   cross_user_isolation: required
 privacy_policy:

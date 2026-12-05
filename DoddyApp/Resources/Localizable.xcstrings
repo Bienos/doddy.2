@@ -82,61 +82,13 @@
         }
       }
     },
-    "\"That's wrong\" keeps it below, out of use, so you can see it. Delete removes it.": {
+    "\"That's wrong\" moves it to History, out of use, so you can see it. Delete removes it.": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„Das stimmt nicht“ behält es unten, außer Gebrauch, damit du es sehen kannst. Löschen entfernt es."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“Eso está mal” lo deja abajo, fuera de uso, para que puedas verlo. Eliminar lo quita."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "« C’est faux » le garde ci-dessous, hors d’usage, pour que tu puisses le voir. Supprimer le retire."
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„To je krivo“ ostavlja to ispod, izvan upotrebe, da to možeš vidjeti. Izbriši ga uklanja."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“Non è così” lo tiene qui sotto, fuori uso, così puoi vederlo. Elimina lo rimuove."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「違います」を選ぶと、見えるように下に残したまま使わなくなります。「削除」は完全に消します。"
-          }
-        },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "„To nieprawda” zostawia pozycję niżej, nieużywaną, żeby można ją było zobaczyć. Usuń kasuje ją całkiem."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“Está errado” deixa o item abaixo, fora de uso, para você poder ver. Apagar remove."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“不对”会把它留在下方，不再使用，但你仍能看到。“删除”则会将其移除。"
+            "value": "„To nieprawda” przenosi pozycję do Historii, nieużywaną, żeby można ją było zobaczyć. Usuń kasuje ją całkiem."
           }
         }
       }
@@ -22642,61 +22594,13 @@
         }
       }
     },
-    "Doddy doesn't use these until you say they are.": {
+    "Doddy doesn't use these until you say they are. While he may use what he learned in voice conversations, he may ask about one of them, once in a conversation; only your answer here changes it. Not any more moves it to History.": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doddy nutzt diese erst, wenn du bestätigst, dass sie stimmen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doddy no usa esto hasta que confirmes que es cierto."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doddy ne les utilise pas tant que tu ne confirmes pas qu’elles sont toujours vraies."
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doddy ih ne koristi dok ne potvrdiš da vrijede."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doddy non li usa finché non confermi che sono ancora validi."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたが「まだそうだ」と確認するまで、Doddyはこれらを使いません。"
-          }
-        },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doddy nie korzysta z tego, dopóki nie potwierdzisz, że to wciąż prawda."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Doddy não usa estes até você confirmar que ainda valem."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在你确认这些仍然属实之前，Doddy 不会使用它们。"
+            "value": "Doddy nie korzysta z tego, dopóki nie potwierdzisz, że to wciąż prawda. Gdy może korzystać z tego, czego się nauczył, w rozmowach głosowych, może zapytać o jedną z tych rzeczy, raz w rozmowie; zmienia ją tylko Twoja odpowiedź tutaj. „Już nie” przenosi ją do Historii."
           }
         }
       }
@@ -50104,6 +50008,17 @@
         }
       }
     },
+    "Not any more": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Już nie"
+          }
+        }
+      }
+    },
     "Not asked yet": {
       "extractionState": "manual",
       "localizations": {
@@ -53557,6 +53472,17 @@
         }
       }
     },
+    "Nothing yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze nic."
+          }
+        }
+      }
+    },
     "Nothing yet. Doddy only keeps what you confirm.": {
       "extractionState": "manual",
       "localizations": {
@@ -55442,6 +55368,17 @@
         }
       }
     },
+    "Off: Doddy asks on a card before keeping anything you said about yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłączone: Doddy pyta na karcie, zanim zachowa cokolwiek, co powiesz o sobie."
+          }
+        }
+      }
+    },
     "Offline baseline": {
       "extractionState": "manual",
       "localizations": {
@@ -55762,6 +55699,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Włączone. Nic jeszcze nie czeka: notatka wraca mniej więcej tydzień po zapisaniu."
+          }
+        }
+      }
+    },
+    "On: after a conversation, what you said about yourself is kept without a card asking first, and Doddy doesn't announce it. Each one is listed below as kept without asking, and you can delete it. A few at a time, never from private conversations, and never passwords, card numbers, or health, religion, politics or money details. Routines are still asked about on a card.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włączone: po rozmowie to, co powiesz o sobie, jest zachowywane bez pytania na karcie, a Doddy tego nie ogłasza. Każda taka rzecz jest niżej na liście jako zachowana bez pytania i możesz ją usunąć. Po kilka naraz, nigdy z prywatnych rozmów i nigdy hasła, numery kart ani informacje o zdrowiu, religii, polityce czy pieniądzach. O rutyny Doddy nadal pyta na karcie."
           }
         }
       }
@@ -65762,6 +65710,17 @@
         }
       }
     },
+    "Remember what I tell you about myself": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapamiętuj, co mówię o sobie"
+          }
+        }
+      }
+    },
     "Remember what we talked about": {
       "extractionState": "manual",
       "localizations": {
@@ -68737,6 +68696,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zastąp notatki"
+          }
+        }
+      }
+    },
+    "Replaced by “%@” on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zastąpione przez „%@” %@"
           }
         }
       }
@@ -82009,6 +81979,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停用"
+          }
+        }
+      }
+    },
+    "Taken off on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłączone %@"
           }
         }
       }
@@ -97773,6 +97754,17 @@
         }
       }
     },
+    "Turn on Learn from how I use Doddy first. Until then nothing is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najpierw włącz „Ucz się z tego, jak używam Doddy’ego”. Do tego czasu nic nie jest zachowywane."
+          }
+        }
+      }
+    },
     "Turn on notifications": {
       "extractionState": "manual",
       "localizations": {
@@ -102069,6 +102061,17 @@
         }
       }
     },
+    "What Doddy no longer uses, kept so you can see what changed. Nothing here is handed to the voice service. Delete removes it for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To, czego Doddy już nie używa, zachowane, żeby było widać, co się zmieniło. Nic stąd nie trafia do usługi głosowej. Usuń kasuje pozycję na dobre."
+          }
+        }
+      }
+    },
     "What Doddy passes on": {
       "extractionState": "manual",
       "localizations": {
@@ -103830,6 +103833,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kiedy mam Ci to przypomnieć?"
+          }
+        }
+      }
+    },
+    "When this is on, Doddy learns on this iPhone from your own words, and may ask on a card whether to save a routine you repeat on three different days. Never for private conversations.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "When this is on, Doddy learns on this iPad from your own words, and may ask on a card whether to save a routine you repeat on three different days. Never for private conversations."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "When this is on, Doddy learns on this iPhone from your own words, and may ask on a card whether to save a routine you repeat on three different days. Never for private conversations."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "device": {
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Gdy to jest włączone, Doddy uczy się na tym iPadzie z Twoich własnych słów i może zapytać na karcie, czy zapisać rutynę, którą powtarzasz w trzy różne dni. Nigdy w prywatnych rozmowach."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Gdy to jest włączone, Doddy uczy się na tym iPhonie z Twoich własnych słów i może zapytać na karcie, czy zapisać rutynę, którą powtarzasz w trzy różne dni. Nigdy w prywatnych rozmowach."
+                }
+              }
+            }
           }
         }
       }
@@ -110939,6 +110983,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wyszukiwanie na iPhonie"
+          }
+        }
+      }
+    },
+    "kept without asking on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zachowano bez pytania %@"
           }
         }
       }

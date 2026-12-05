@@ -212,8 +212,11 @@ final class LearningTests: XCTestCase {
         XCTAssertTrue(confirmed.needsReview(at: t0.addingTimeInterval(366 * 86_400)))
         let person = try confirmedFact("Marta is my sister", kind: .person, status: .proposed).confirmed(at: t0)
         XCTAssertNil(person.expiresAt)
-        XCTAssertTrue(person.isRetrievable(at: t0.addingTimeInterval(400 * 86_400)))
+        XCTAssertTrue(person.isRetrievable(at: t0.addingTimeInterval(364 * 86_400)))
         XCTAssertTrue(person.needsReview(at: t0.addingTimeInterval(366 * 86_400)))
+        // Past its review date a fact with no expiry waits for "still true?" like an expired one: not used until the
+        // person says yes (Settings says "Doddy doesn't use these until you say they are").
+        XCTAssertFalse(person.isRetrievable(at: t0.addingTimeInterval(400 * 86_400)))
     }
 
     func testEvidenceDigestIsDeterministicAndOrderSensitive() {

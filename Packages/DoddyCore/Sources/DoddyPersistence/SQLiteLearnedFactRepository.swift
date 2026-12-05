@@ -63,6 +63,20 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
         try await transition(id, from: .confirmed, to: .retired)
     }
 
+    public func retire(id: UUID, replacedBy newer: UUID) async throws -> LearnedFact {
+        let date = DoddyDatabase.truncatedToMilliseconds(now())
+        return try await dbQueue.write { db in
+            let existing = try Self.require(id, db)
+            guard existing.status == .confirmed else { throw LearningStoreError.wrongStatus(id, existing.status) }
+            let replacement = try Self.require(newer, db)
+            guard replacement.status == .confirmed else { throw LearningStoreError.wrongStatus(newer, replacement.status) }
+            let changed = try existing.changing(status: .retired, confirmedAt: .some(nil), replacedBy: .some(newer), at: date)
+            try Self.update(changed, db)
+            guard try Self.fetch(id, db) == changed else { throw LearningStoreError.verificationFailed }
+            return changed
+        }
+    }
+
     public func reconfirm(id: UUID) async throws -> LearnedFact {
         let date = DoddyDatabase.truncatedToMilliseconds(now())
         return try await dbQueue.write { db in
@@ -117,7 +131,8 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
     public func query(_ query: String, limit: Int) async throws -> [LearnedFact] {
         let terms = RecallMatching.terms(query)
         guard let pattern = RecallMatching.ftsPattern(terms), limit > 0 else { return [] }
-        let nowMs = DoddyDatabase.milliseconds(now())
+        let current = now()
+        let nowMs = DoddyDatabase.milliseconds(current)
         let hits = try await dbQueue.read { db -> [(LearnedFact, String)] in
             try Row.fetchAll(
                 db,
@@ -133,7 +148,8 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
         }
         // The index matches every prefix; the word rules are stricter ("car" vs "card").
         let matched = RecallMatching.Matcher(terms).matchedWords(inFolded: hits.map(\.1))
-        return zip(hits, matched).compactMap { hit, words in words.isEmpty ? nil : hit.0 }
+        // A fact waiting for "still true?" is not used until the person says yes (`isRetrievable`).
+        return zip(hits, matched).compactMap { hit, words in words.isEmpty || !hit.0.isRetrievable(at: current) ? nil : hit.0 }
     }
 
     public func knownDigests() async throws -> Set<String> {
@@ -207,12 +223,13 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
         try db.execute(
             sql: """
                 UPDATE learned_facts SET value = ?, search_text = ?, status = ?, updated_at_ms = ?,
-                    expires_at_ms = ?, confirmed_at_ms = ?
+                    expires_at_ms = ?, confirmed_at_ms = ?, replaced_by_id = ?
                 WHERE id = ?
                 """,
             arguments: [
                 fact.value, SearchFolding.fold(fact.value), fact.status.rawValue, DoddyDatabase.milliseconds(fact.updatedAt),
-                fact.expiresAt.map(DoddyDatabase.milliseconds), fact.confirmedAt.map(DoddyDatabase.milliseconds), fact.id.uuidString,
+                fact.expiresAt.map(DoddyDatabase.milliseconds), fact.confirmedAt.map(DoddyDatabase.milliseconds),
+                fact.replacedBy?.uuidString, fact.id.uuidString,
             ])
     }
 
@@ -235,6 +252,9 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
         else { throw LearningStoreError.corruptRecord(idString) }
         let expires: Int64? = row["expires_at_ms"]
         let confirmed: Int64? = row["confirmed_at_ms"]
+        let replacedByString: String? = row["replaced_by_id"]
+        let replacedBy = replacedByString.flatMap(UUID.init(uuidString:))
+        guard (replacedByString == nil) == (replacedBy == nil) else { throw LearningStoreError.corruptRecord(idString) }
         do {
             // The domain rules are re-checked on read; a row that breaks them is reported, not shown.
             let fact = try LearnedFact(
@@ -244,7 +264,7 @@ public final class SQLiteLearnedFactRepository: LearnedFactRepository {
                 status: status, createdAt: DoddyDatabase.date(milliseconds: row["created_at_ms"]),
                 updatedAt: DoddyDatabase.date(milliseconds: row["updated_at_ms"]),
                 expiresAt: expires.map(DoddyDatabase.date(milliseconds:)),
-                confirmedAt: confirmed.map(DoddyDatabase.date(milliseconds:)))
+                confirmedAt: confirmed.map(DoddyDatabase.date(milliseconds:)), replacedBy: replacedBy)
             guard fact.evidenceDigest == (row["evidence_digest"] as String) else { throw LearningStoreError.corruptRecord(idString) }
             return fact
         } catch {
@@ -299,12 +319,14 @@ struct LearnedFactExport: Encodable {
         let updatedAt: Date
         let expiresAt: Date?
         let confirmedAt: Date?
+        /// Only on a fact a newer one replaced; absent otherwise, so earlier exports read the same.
+        let replacedBy: UUID?
 
         init(_ fact: LearnedFact) {
             id = fact.id; kind = fact.kind; value = fact.value; scope = fact.scope; confidence = fact.confidence
             provenance = fact.provenance; sourceEpisodeIDs = fact.sourceEpisodeIDs; evidenceDigest = fact.evidenceDigest
             status = fact.status; createdAt = fact.createdAt; updatedAt = fact.updatedAt
-            expiresAt = fact.expiresAt; confirmedAt = fact.confirmedAt
+            expiresAt = fact.expiresAt; confirmedAt = fact.confirmedAt; replacedBy = fact.replacedBy
         }
     }
 

@@ -200,15 +200,26 @@ final class DevicePreferencesErasureTests: XCTestCase {
         }
     }
 
+    /// The keys in `enum PreferenceKey` (RootView.swift) and in any `extension PreferenceKey` in the app, so a key kept
+    /// next to its only reader (quiet memory's, in LearningStore.swift) is held to the same rule.
     private func preferenceKeys() throws -> [NamedKey] {
         guard let text = AppSourceScan.text(of: "DoddyApp/App/RootView.swift") else { throw XCTSkip("RootView.swift not found") }
         guard let start = text.range(of: "enum PreferenceKey {"), let end = text.range(of: "\n}\n", range: start.upperBound..<text.endIndex) else {
             XCTFail("`enum PreferenceKey` not found in RootView.swift")
             return []
         }
+        var bodies = [String(text[start.upperBound..<end.lowerBound])]
+        for file in try AppSourceScan.swiftFiles() {
+            var from = file.text.startIndex
+            while let open = file.text.range(of: "extension PreferenceKey {", range: from..<file.text.endIndex),
+                  let close = file.text.range(of: "\n}", range: open.upperBound..<file.text.endIndex) {
+                bodies.append(String(file.text[open.upperBound..<close.lowerBound]))
+                from = close.upperBound
+            }
+        }
         var found: [NamedKey] = []
         let pattern = try NSRegularExpression(pattern: #"^\s*static let (\w+) = (.+?)\s*(?://.*)?$"#)
-        for line in text[start.upperBound..<end.lowerBound].split(separator: "\n") {
+        for line in bodies.joined(separator: "\n").split(separator: "\n") {
             let line = String(line)
             guard let match = pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
                   let name = Range(match.range(at: 1), in: line), let rhs = Range(match.range(at: 2), in: line) else { continue }

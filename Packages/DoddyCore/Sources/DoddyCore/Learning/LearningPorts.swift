@@ -29,6 +29,9 @@ public protocol LearnedFactRepository: Sendable {
     func reject(id: UUID) async throws -> LearnedFact
     /// "That's wrong": kept, visible, out of retrieval.
     func retire(id: UUID) async throws -> LearnedFact
+    /// The confirmed fact `replacedBy` changed this one: retired, not deleted, with the link to the newer fact kept
+    /// (history the person can see and delete). Never sent to the assistant again.
+    func retire(id: UUID, replacedBy: UUID) async throws -> LearnedFact
     /// Confirmed again after "still true?": a fresh expiry from `now`.
     func reconfirm(id: UUID) async throws -> LearnedFact
     /// The user edited the wording: a new confirmed revision; earlier wordings are kept.

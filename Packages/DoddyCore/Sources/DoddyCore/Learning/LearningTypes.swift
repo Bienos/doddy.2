@@ -200,14 +200,19 @@ public struct LearnedFact: Identifiable, Equatable, Sendable {
     public let updatedAt: Date
     public let expiresAt: Date?
     public let confirmedAt: Date?
+    /// The newer confirmed fact that changed this one ("I live in Berlin" after "I live in Warsaw"). Set only on a
+    /// retired fact, which is kept as history, out of use, until the person deletes it. `nil` for one taken off by
+    /// "That's wrong" or "Not any more", and when the newer fact was deleted since.
+    public let replacedBy: UUID?
 
     public init(
         id: UUID, kind: LearnedFactKind, value: String, scope: LearningScope, confidence: Int,
         provenance: LearningProvenance, sourceEpisodeIDs: [String], status: LearningStatus,
-        createdAt: Date, updatedAt: Date, expiresAt: Date?, confirmedAt: Date?
+        createdAt: Date, updatedAt: Date, expiresAt: Date?, confirmedAt: Date?, replacedBy: UUID? = nil
     ) throws(LearningValidationError) {
         guard (0...100).contains(confidence) else { throw .confidenceOutOfRange(confidence) }
         guard (status == .confirmed) == (confirmedAt != nil) else { throw .statusMismatch }
+        guard replacedBy == nil || (status == .retired && replacedBy != id) else { throw .statusMismatch }
         self.id = id
         self.kind = kind
         self.value = try LearningText.validated(value, field: "value", maximum: Self.maxValueLength)
@@ -221,12 +226,14 @@ public struct LearnedFact: Identifiable, Equatable, Sendable {
         self.updatedAt = LearningJSON.truncatedToMilliseconds(updatedAt)
         self.expiresAt = expiresAt.map(LearningJSON.truncatedToMilliseconds)
         self.confirmedAt = confirmedAt.map(LearningJSON.truncatedToMilliseconds)
+        self.replacedBy = replacedBy
     }
 
     public func isExpired(at now: Date) -> Bool { expiresAt.map { $0 <= now } ?? false }
 
-    /// Only confirmed, unexpired facts reach the assistant (design §5).
-    public func isRetrievable(at now: Date) -> Bool { status == .confirmed && !isExpired(at: now) }
+    /// Only confirmed facts that are not waiting for "still true?" reach the assistant (design §5, §6): an expired
+    /// preference or routine, and any fact a year after it was last confirmed, waits for the person's yes first.
+    public func isRetrievable(at now: Date) -> Bool { status == .confirmed && !needsReview(at: now) }
 
     /// Shown under "still true?" after the review period (design §6).
     public func needsReview(at now: Date) -> Bool {
@@ -238,13 +245,13 @@ public struct LearnedFact: Identifiable, Equatable, Sendable {
     /// The same fact with another status, text or expiry. Throws if the result breaks the rules.
     public func changing(
         value: String? = nil, status: LearningStatus? = nil, expiresAt: Date?? = nil,
-        confirmedAt: Date?? = nil, at date: Date
+        confirmedAt: Date?? = nil, replacedBy: UUID?? = nil, at date: Date
     ) throws(LearningValidationError) -> LearnedFact {
         try LearnedFact(
             id: id, kind: kind, value: value ?? self.value, scope: scope, confidence: confidence,
             provenance: provenance, sourceEpisodeIDs: sourceEpisodeIDs, status: status ?? self.status,
             createdAt: createdAt, updatedAt: date, expiresAt: expiresAt ?? self.expiresAt,
-            confirmedAt: confirmedAt ?? self.confirmedAt)
+            confirmedAt: confirmedAt ?? self.confirmedAt, replacedBy: replacedBy ?? self.replacedBy)
     }
 
     /// Confirmed on the card at `date`; the expiry follows the kind.

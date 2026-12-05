@@ -43,6 +43,9 @@ final class LearningStore {
     // MARK: Settings the service is told about
 
     static var learningOn: Bool { UserDefaults.standard.bool(forKey: PreferenceKey.learningOn) }
+    /// "Remember what I tell you about myself" (decision 2026-11-14-quiet-memory): off until the person turns it on, and
+    /// used only with learning on (the service checks both).
+    static var keepsQuietly: Bool { UserDefaults.standard.bool(forKey: PreferenceKey.learningKeepsQuietly) }
     static var sharedWithVoice: Bool { UserDefaults.standard.bool(forKey: PreferenceKey.shareLearnedWithVoice) }
     static var connectionsPaused: Bool { UserDefaults.standard.bool(forKey: ConnectionPause.preferenceKey) }
     static func connectionsOn() -> Set<VoiceConnection> {
@@ -53,7 +56,12 @@ final class LearningStore {
 
     var confirmedFacts: [LearnedFact] { facts.filter { $0.status == .confirmed && !$0.needsReview(at: Date()) } }
     var factsToReview: [LearnedFact] { facts.filter { $0.needsReview(at: Date()) } }
-    var retiredFacts: [LearnedFact] { facts.filter { $0.status == .retired } }
+    /// History: facts taken out of use (replaced by a newer one, "That's wrong" or "Not any more"), newest change first.
+    var retiredFacts: [LearnedFact] { facts.filter { $0.status == .retired }.sorted { $0.updatedAt > $1.updatedAt } }
+    /// The fact that replaced `fact`, while it is still kept.
+    func replacement(for fact: LearnedFact) -> LearnedFact? {
+        fact.replacedBy.flatMap { id in facts.first { $0.id == id } }
+    }
     var pendingFacts: [LearnedFact] { facts.filter { $0.status == .proposed } }
     var confirmedProcedures: [Procedure] { procedures.filter { $0.status == .confirmed } }
     var retiredProcedures: [Procedure] { procedures.filter { $0.status == .retired } }
@@ -141,17 +149,19 @@ final class LearningStore {
 
     // MARK: After a conversation
 
-    /// At most one card, and only when learning is on (the service checks).
-    func proposeAfterConversation(leftover: [SaveSuggestion], isPrivate: Bool) async {
+    /// When a conversation ends, only with learning on (the service checks): with quiet memory on, what the person said
+    /// about themselves is kept without a card and without Doddy saying so (it shows under What I've learned, read back
+    /// from the store); otherwise at most one fact card. Routine cards either way. Never both paths for a fact.
+    func afterConversation(leftover: [SaveSuggestion], isPrivate: Bool) async {
         guard let service else { return }
         await drain()
         let moment = LearningMoment(
             learningOn: Self.learningOn, connectionsPaused: Self.connectionsPaused, connectionsOn: Self.connectionsOn(),
-            isPrivate: isPrivate, polish: NotificationLanguage.current == .polish)
+            isPrivate: isPrivate, polish: NotificationLanguage.current == .polish, keepsQuietly: Self.keepsQuietly)
         do {
-            let items = try await service.proposeAfterConversation(leftoverSuggestions: leftover, moment: moment)
-            cards = items.map { LearningCard(item: $0) }
-            if !items.isEmpty { await reload() }
+            let result = try await service.afterConversation(suggestions: leftover, moment: moment)
+            cards = result.cards.map { LearningCard(item: $0) }
+            if !result.cards.isEmpty || !result.kept.isEmpty { await reload() }
         } catch {
             problem = UserFacingError.message(for: error)
         }
@@ -209,7 +219,9 @@ final class LearningStore {
     func rejectPending(procedure: Procedure) async { await run { try await $0.reject(.procedure(procedure)) } }
     func thatsWrong(fact: LearnedFact) async { await run { try await $0.thatsWrong(fact: fact) } }
     func thatsWrong(procedure: Procedure) async { await run { try await $0.thatsWrong(procedure: procedure) } }
-    func stillTrue(fact: LearnedFact) async { await run { _ = try await $0.facts.reconfirm(id: fact.id) } }
+    /// "Still true?" answered: yes uses it again from today; no moves it to History (not a correction).
+    func stillTrue(fact: LearnedFact) async { await run { _ = try await $0.answerReview(fact: fact, stillTrue: true) } }
+    func notAnyMore(fact: LearnedFact) async { await run { _ = try await $0.answerReview(fact: fact, stillTrue: false) } }
     func revise(fact: LearnedFact, to text: String) async { await run { _ = try await $0.facts.revise(id: fact.id, value: text) } }
     func rename(procedure: Procedure, to text: String) async {
         await run { _ = try await $0.procedures.update(id: procedure.id, triggerText: text, steps: procedure.steps) }
@@ -268,4 +280,10 @@ final class LearningStore {
         guard let service else { return }
         _ = try? await service.planRan(tools: tools)
     }
+}
+
+extension PreferenceKey {
+    /// Quiet memory's switch, "Remember what I tell you about myself" (Settings, What I've learned; decision
+    /// 2026-11-14-quiet-memory). Kept next to its only readers rather than in RootView.swift with the other keys.
+    static let learningKeepsQuietly = "learning.keepsQuietly"
 }
