@@ -1,0 +1,356 @@
+{
+  "corpus_version" : 2,
+  "queries" : {
+    "qa01" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa02" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa03" : {
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qa04" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa05" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa06" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa07" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa08" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa09" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa10" : {
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qa11" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa12" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa13" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qa14" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm01" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm02" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm03" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm04" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm05" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm06" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm07" : {
+      "all_found" : false,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm08" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm09" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qm10" : {
+      "all_found" : false,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm11" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm12" : {
+      "all_found" : false,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm13" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qm14" : {
+      "all_found" : true,
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt01" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt02" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt03" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : true,
+      "passed" : false
+    },
+    "qt04" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qt05" : {
+      "all_found" : true,
+      "first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt06" : {
+      "first" : true,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt07" : {
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qt08" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : true,
+      "passed" : false
+    },
+    "qt09" : {
+      "first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt10" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt11" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qt12" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qt13" : {
+      "first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt14" : {
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qt15" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt16" : {
+      "first" : true,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu01" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qu02" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu03" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qu04" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu05" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu06" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu07" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu08" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qu09" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qu10" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qu11" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : false
+    },
+    "qu12" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu13" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu14" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qu15" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu16" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu17" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : false,
+      "passed" : true
+    },
+    "qu18" : {
+      "first" : false,
+      "newest_first" : false,
+      "partial" : true,
+      "passed" : true
+    }
+  }
+}

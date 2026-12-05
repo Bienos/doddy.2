@@ -3,15 +3,20 @@ import DoddyPersistence
 import Foundation
 import XCTest
 
-/// Recall benchmark (OP-016 / OP-008, ADR-249). Saves the notes of
-/// `docs/quality/evals/recall_golden_v1.json` into the real SQLite store, asks every question
-/// through `RepositoryRecallService` with the app's limit, and scores the answers against the
-/// labels. Nothing is mocked: the numbers are what the shipping word rules do.
+/// Recall benchmark (OP-016 / OP-008, ADR-249). Saves the notes of a test set into the real
+/// SQLite store, asks every question through `RepositoryRecallService` with the app's limit, and
+/// scores the answers against the labels. Nothing is mocked: the numbers are what the shipping
+/// word rules do. Two test sets, each with its own baseline:
+/// - v1, `docs/quality/evals/recall_golden_v1.json`: finding a note (words, endings, typos, languages).
+/// - v2, `docs/quality/evals/recall_golden_v2.json`: the LongMemEval categories v1 lacks: knowledge
+///   updates (the newest version first), time questions (capture dates, a fixed "now"),
+///   answers spread over two notes, and questions with no answer.
 ///
-/// - Normal run (CI): fails if a question found (or put first) in the committed baseline no
-///   longer is. Questions that newly pass are listed, so the baseline can be raised on purpose.
-/// - `DODDY_RECALL_REPORT=<path>` also writes the Markdown report there.
-/// - `DODDY_RECALL_UPDATE_BASELINE=1` rewrites the baseline from this run instead of checking it.
+/// - Normal run (CI): fails if a question found (or put first, or with every needed note shown,
+///   or with the newest version above older ones) in the committed baseline no longer is.
+///   Questions that newly pass are listed, so the baseline can be raised on purpose.
+/// - `DODDY_RECALL_REPORT=<path>` / `DODDY_RECALL_REPORT_V2=<path>` also write the Markdown reports.
+/// - `DODDY_RECALL_UPDATE_BASELINE=1` rewrites the baselines from this run instead of checking them.
 /// `scripts/recall_benchmark.sh` does both.
 final class RecallBenchmarkTests: XCTestCase {
     static let repoRoot = URL(fileURLWithPath: #filePath)
@@ -19,11 +24,29 @@ final class RecallBenchmarkTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let corpusURL = repoRoot.appendingPathComponent("docs/quality/evals/recall_golden_v1.json")
     static let baselineURL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v1.json")
+    static let corpusV2URL = repoRoot.appendingPathComponent("docs/quality/evals/recall_golden_v2.json")
+    static let baselineV2URL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v2.json")
     /// The app asks for 20 (`MemoryStore.recall`, `AssistantService`), and Find shows all of them.
     static let appLimit = 20
 
     func testCorpusIsWellFormed() throws {
         let corpus = try Corpus.load(Self.corpusURL)
+        Self.checkWellFormed(corpus)
+        XCTAssertNil(corpus.now, "v1 has no capture dates; its notes are saved a minute apart")
+    }
+
+    func testCorpusV2IsWellFormed() throws {
+        let corpus = try Corpus.load(Self.corpusV2URL)
+        Self.checkWellFormed(corpus)
+        XCTAssertGreaterThanOrEqual(corpus.queries.count, 60)
+        XCTAssertEqual(corpus.categories ?? [], ["knowledge_update", "temporal", "multi_session", "should_miss"])
+        for category in corpus.categories ?? [] {
+            let group = corpus.queries.filter { $0.tags.contains(category) }
+            XCTAssertTrue(group.contains { $0.lang == "en" } && group.contains { $0.lang == "pl" }, "\(category) needs both languages")
+        }
+    }
+
+    static func checkWellFormed(_ corpus: Corpus) {
         let noteIDs = corpus.notes.map(\.id)
         XCTAssertEqual(Set(noteIDs).count, noteIDs.count, "duplicate note id")
         let queryIDs = corpus.queries.map(\.id)
@@ -32,6 +55,7 @@ final class RecallBenchmarkTests: XCTestCase {
         for note in corpus.notes {
             XCTAssertTrue(["en", "pl"].contains(note.lang), note.id)
             XCTAssertFalse(note.text.isEmpty, note.id)
+            if let text = note.capturedAt { XCTAssertNotNil(Corpus.date(text), "\(note.id): unreadable captured_at") }
         }
         for query in corpus.queries {
             XCTAssertTrue(["en", "pl"].contains(query.lang), query.id)
@@ -42,6 +66,58 @@ final class RecallBenchmarkTests: XCTestCase {
             XCTAssertEqual(query.relevant.isEmpty, query.tags.contains("should_miss"), query.id)
         }
         XCTAssertTrue(corpus.queries.contains { $0.lang == "pl" } && corpus.queries.contains { $0.lang == "en" })
+        checkDatesAndTimeLabels(corpus)
+    }
+
+    /// The v2 fields: capture dates, "now", categories, older versions, needed notes and time windows.
+    /// Time labels are checked against the dates, so "last week" means the same to the labels and the notes.
+    static func checkDatesAndTimeLabels(_ corpus: Corpus) {
+        let noteIDs = Set(corpus.notes.map(\.id))
+        var captured: [String: Date] = [:]
+        for note in corpus.notes { captured[note.id] = note.capturedAt.flatMap(Corpus.date) }
+        if let nowText = corpus.now {
+            guard let now = Corpus.date(nowText) else { return XCTFail("unreadable now") }
+            for note in corpus.notes {
+                guard let date = captured[note.id] else { XCTFail("\(note.id): every note needs captured_at when the set has a now"); continue }
+                XCTAssertLessThan(date, now, "\(note.id) is captured after now")
+            }
+            // Distinct dates keep the save order, and so the newest-first scan, fixed.
+            XCTAssertEqual(Set(captured.values).count, corpus.notes.count, "two notes share a capture time")
+        }
+        let categories = corpus.categories ?? []
+        XCTAssertTrue(Set(categories).isSubset(of: corpus.tags.keys), "unknown category")
+        func day(_ date: Date) -> Int { Int(date.timeIntervalSince1970 / 86_400) }
+        for query in corpus.queries {
+            if !categories.isEmpty {
+                XCTAssertEqual(query.tags.filter(categories.contains).count, 1, "\(query.id): needs exactly one category")
+            }
+            let relevantDates = query.relevant.compactMap { captured[$0] }
+            if let older = query.older {
+                XCTAssertFalse(older.isEmpty, query.id)
+                XCTAssertTrue(Set(older).isSubset(of: noteIDs), "\(query.id): older names a missing note")
+                XCTAssertTrue(Set(older).isDisjoint(with: query.relevant), "\(query.id): a note can't be both the answer and older")
+                for id in older {
+                    guard let date = captured[id] else { XCTFail("\(query.id): \(id) has no date"); continue }
+                    XCTAssertTrue(relevantDates.allSatisfy { date < $0 }, "\(query.id): \(id) is not older than the answer")
+                }
+            }
+            if query.tags.contains("knowledge_update") { XCTAssertFalse((query.older ?? []).isEmpty, "\(query.id): an update names the older version") }
+            if query.needAll == true { XCTAssertGreaterThanOrEqual(query.relevant.count, 2, "\(query.id): need_all with one note") }
+            if query.tags.contains("multi_session") {
+                XCTAssertEqual(query.needAll, true, query.id)
+                XCTAssertGreaterThanOrEqual(Set(relevantDates.map(day)).count, 2, "\(query.id): the notes must be from different days")
+            }
+            if let window = query.window {
+                guard let from = Corpus.date(window.from), let to = Corpus.date(window.to) else { XCTFail("\(query.id): unreadable window"); continue }
+                XCTAssertLessThan(from, to, query.id)
+                if let now = corpus.now.flatMap(Corpus.date) { XCTAssertLessThanOrEqual(to, now, "\(query.id): window ends after now") }
+                let inWindow = Set(corpus.notes.filter { captured[$0.id].map { from <= $0 && $0 < to } ?? false }.map(\.id))
+                XCTAssertTrue(Set(query.relevant).isSubset(of: inWindow), "\(query.id): an answer is outside the window")
+                if query.tags.contains("time_window") {
+                    XCTAssertEqual(Set(query.relevant), inWindow, "\(query.id): relevant must be every note in the window")
+                }
+            }
+        }
     }
 
     /// The scoring itself, on answers written by hand, so the numbers mean what the report says.
@@ -74,20 +150,63 @@ final class RecallBenchmarkTests: XCTestCase {
         XCTAssertEqual(score.honestAnswers, 2)
     }
 
+    /// The v2 measures: every needed note shown, and the newest version above older ones.
+    func testScoringCountsNeededNotesAndNewestFirst() {
+        let both = Query(id: "m", lang: "en", query: "x", relevant: ["a", "b"], tags: ["multi_session"], needAll: true)
+        let update = Query(id: "u", lang: "pl", query: "y", relevant: ["new"], tags: ["knowledge_update"], older: ["old1", "old2"])
+        let results = [
+            QueryResult(query: both, returned: ["b", "z", "a"], partial: false),      // both shown, one first
+            QueryResult(query: both, returned: ["a"], partial: false),                // one of two
+            QueryResult(query: update, returned: ["new", "old1"], partial: false),     // newest first
+            QueryResult(query: update, returned: ["z", "new", "old2"], partial: false), // above the older one, not first
+            QueryResult(query: update, returned: ["old2", "new"], partial: false),     // older version above it
+            QueryResult(query: update, returned: ["old1"], partial: false),            // only the older version
+            QueryResult(query: update, returned: [], partial: false),                  // nothing
+        ]
+        XCTAssertEqual(results.map(\.allFound), [true, false, true, true, true, false, false])
+        // Without older versions, "newest first" is just "found"; only questions with older versions count it.
+        XCTAssertEqual(results.map(\.newestFirst), [true, true, true, true, false, false, false])
+        XCTAssertEqual(results.map(\.olderAbove), [false, false, false, false, true, true, false])
+        XCTAssertEqual(results.map(\.first), [true, true, true, false, false, false, false])
+
+        let score = Score(results)
+        XCTAssertEqual(score.needAllCount, 2)
+        XCTAssertEqual(score.allFound, 1)
+        XCTAssertEqual(score.olderCount, 5)
+        XCTAssertEqual(score.newestFirst, 2)
+        XCTAssertEqual(score.olderAbove, 2)
+        XCTAssertEqual(score.wrongShown, 1 + 0 + 1 + 2 + 1 + 1 + 0, "older versions count as wrong notes")
+
+        let baseline = Baseline(corpusVersion: 2, results: [results[1], results[2]])
+        XCTAssertEqual(baseline.queries["m"]?.allFound, false)
+        XCTAssertEqual(baseline.queries["u"]?.newestFirst, true)
+        XCTAssertNil(baseline.queries["u"]?.allFound, "only need_all questions record it")
+        XCTAssertNil(baseline.queries["m"]?.newestFirst, "only questions with older versions record it")
+    }
+
     func testRecallBenchmarkHasNoRegressions() async throws {
-        let corpus = try Corpus.load(Self.corpusURL)
-        let results = try await Self.run(corpus)
+        try await Self.check(Self.corpusURL, baseline: Self.baselineURL, reportVariable: "DODDY_RECALL_REPORT")
+    }
+
+    func testRecallBenchmarkV2HasNoRegressions() async throws {
+        try await Self.check(Self.corpusV2URL, baseline: Self.baselineV2URL, reportVariable: "DODDY_RECALL_REPORT_V2")
+    }
+
+    static func check(_ corpusURL: URL, baseline baselineURL: URL, reportVariable: String) async throws {
+        let corpus = try Corpus.load(corpusURL)
+        let results = try await run(corpus)
         let env = ProcessInfo.processInfo.environment
 
-        if let path = env["DODDY_RECALL_REPORT"], !path.isEmpty {
-            try Report.markdown(corpus, results).write(toFile: path, atomically: true, encoding: .utf8)
+        if let path = env[reportVariable], !path.isEmpty {
+            try Report.markdown(corpus, results, source: corpusURL.lastPathComponent)
+                .write(toFile: path, atomically: true, encoding: .utf8)
         }
         if env["DODDY_RECALL_UPDATE_BASELINE"] == "1" {
-            try Baseline(corpusVersion: corpus.version, results: results).write(Self.baselineURL)
+            try Baseline(corpusVersion: corpus.version, results: results).write(baselineURL)
             return
         }
 
-        let baseline = try Baseline.load(Self.baselineURL)
+        let baseline = try Baseline.load(baselineURL)
         XCTAssertEqual(baseline.corpusVersion, corpus.version, "baseline is for another corpus version")
         var improved: [String] = []
         for result in results {
@@ -103,11 +222,20 @@ final class RecallBenchmarkTests: XCTestCase {
             } else if before.first && !result.first {
                 XCTFail("\(result.query.id) \"\(result.query.query)\" no longer puts a right note first: \(Report.describe(result))")
             }
+            if before.allFound == true && !result.allFound {
+                XCTFail("\(result.query.id) \"\(result.query.query)\" no longer shows every note the answer needs: \(Report.describe(result))")
+            }
+            if before.newestFirst == true && !result.newestFirst {
+                XCTFail("\(result.query.id) \"\(result.query.query)\" no longer puts the newest version above older ones: \(Report.describe(result))")
+            }
             if (!before.passed && result.passed) || (!before.first && result.first)
-                || (!result.shouldMiss && before.partial == true && !result.partial) { improved.append(result.query.id) }
+                || (!result.shouldMiss && before.partial == true && !result.partial)
+                || (before.allFound == false && result.allFound) || (before.newestFirst == false && result.newestFirst) {
+                improved.append(result.query.id)
+            }
         }
         if !improved.isEmpty {
-            print("Recall benchmark: improved \(improved.joined(separator: ", ")); raise the baseline with scripts/recall_benchmark.sh --update-baseline")
+            print("Recall benchmark v\(corpus.version): improved \(improved.joined(separator: ", ")); raise the baseline with scripts/recall_benchmark.sh --update-baseline")
         }
     }
 
@@ -116,10 +244,15 @@ final class RecallBenchmarkTests: XCTestCase {
     static func run(_ corpus: Corpus) async throws -> [QueryResult] {
         let repo = try SQLiteMemoryRepository.inMemory()
         var noteIDByRecord: [UUID: String] = [:]
-        // One minute apart, oldest first, so the newest-first scan order is fixed.
+        // A note without captured_at (all of v1) is one minute after the one before it, oldest
+        // first. Notes are saved oldest first, as a phone saves them, so the newest-first scan
+        // order follows the capture dates and is fixed.
         let t0 = Date(timeIntervalSince1970: 1_760_000_000)
-        for (index, note) in corpus.notes.enumerated() {
-            let saved = try await repo.save(NewMemory(text: note.text, capturedAt: t0.addingTimeInterval(Double(index) * 60)))
+        let dated = corpus.notes.enumerated().map { index, note in
+            (note, note.capturedAt.flatMap(Corpus.date) ?? t0.addingTimeInterval(Double(index) * 60))
+        }
+        for (note, capturedAt) in dated.sorted(by: { $0.1 < $1.1 }) {
+            let saved = try await repo.save(NewMemory(text: note.text, capturedAt: capturedAt))
             noteIDByRecord[saved.id] = note.id
         }
         let recall = RepositoryRecallService(repository: repo)
@@ -146,14 +279,26 @@ struct Corpus: Decodable {
     let tags: [String: String]
     let notes: [Note]
     let queries: [Query]
+    /// v2: the moment the questions are asked (ISO 8601, UTC). Recall takes no clock, so it only
+    /// fixes what "last week" means for the labels.
+    var now: String? = nil
+    /// v2: how the time words of the questions were read against `now`.
+    var timeRules: String? = nil
+    /// v2: the tags that split the questions into categories, in report order.
+    var categories: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case version, tags, notes, queries
+        case version, tags, notes, queries, now, categories
         case labelledBy = "labelled_by"
+        case timeRules = "time_rules"
     }
 
     static func load(_ url: URL) throws -> Corpus {
         try JSONDecoder().decode(Corpus.self, from: Data(contentsOf: url))
+    }
+
+    static func date(_ text: String) -> Date? {
+        ISO8601DateFormatter().date(from: text)
     }
 }
 
@@ -161,14 +306,38 @@ struct Note: Decodable {
     let id: String
     let lang: String
     let text: String
+    /// When the note was saved (ISO 8601, UTC); v2 only.
+    var capturedAt: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, lang, text
+        case capturedAt = "captured_at"
+    }
 }
 
 struct Query: Decodable {
+    struct Window: Decodable {
+        let from: String
+        let to: String
+    }
+
     let id: String
     let lang: String
     let query: String
     let relevant: [String]
     let tags: [String]
+    /// Every relevant note is part of the answer (an answer spread over notes, a time window).
+    var needAll: Bool? = nil
+    /// Earlier notes on the same thing that are no longer the answer: a changed fact, or an
+    /// earlier time it happened. They are wrong notes, and the answer must come before them.
+    var older: [String]? = nil
+    /// The period a time question means, from (inclusive) to (exclusive).
+    var window: Window? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, lang, query, relevant, tags, older, window
+        case needAll = "need_all"
+    }
 }
 
 // MARK: Scoring
@@ -187,8 +356,18 @@ struct QueryResult {
     /// which is "no match" or notes clearly flagged as only a partial match.
     var passed: Bool { shouldMiss ? returned.isEmpty || partial : rank != nil }
     var first: Bool { shouldMiss ? passed : rank == 1 }
-    /// Notes shown that are not an answer.
+    /// Notes shown that are not an answer (older versions included).
     var wrong: Int { returned.filter { !query.relevant.contains($0) }.count }
+    /// Every right note was among the results.
+    var allFound: Bool { Set(query.relevant).isSubset(of: returned) }
+    var olderVersions: [String] { query.older ?? [] }
+    /// The answer was listed, above every older version that was listed.
+    var newestFirst: Bool {
+        guard let rank else { return false }
+        return !returned.prefix(rank - 1).contains(where: olderVersions.contains)
+    }
+    /// An older version was listed above the answer, or without it: the outdated fact comes first.
+    var olderAbove: Bool { !newestFirst && returned.contains(where: olderVersions.contains) }
 }
 
 struct Score {
@@ -197,6 +376,10 @@ struct Score {
     /// Answerable questions whose answer was flagged as partial.
     var flaggedPartial = 0
     var missCount = 0, saidNoMatch = 0, honestAnswers = 0
+    /// Questions whose answer needs every relevant note, and those that listed them all.
+    var needAllCount = 0, allFound = 0
+    /// Questions with older versions; the answer above them; an older version first.
+    var olderCount = 0, newestFirst = 0, olderAbove = 0
 
     init(_ results: [QueryResult]) {
         for result in results {
@@ -209,6 +392,15 @@ struct Score {
             findCount += 1
             wrongShown += result.wrong
             if result.partial { flaggedPartial += 1 }
+            if result.query.needAll == true {
+                needAllCount += 1
+                if result.allFound { allFound += 1 }
+            }
+            if !result.olderVersions.isEmpty {
+                olderCount += 1
+                if result.newestFirst { newestFirst += 1 }
+                if result.olderAbove { olderAbove += 1 }
+            }
             guard let rank = result.rank else { continue }
             found += 1
             if rank == 1 { top1 += 1 }
@@ -226,6 +418,16 @@ struct Baseline: Codable {
         let first: Bool
         /// Flagged as a partial match (ADR-251); absent in baselines from before that.
         let partial: Bool?
+        /// Every needed note listed; only for need_all questions (v2).
+        var allFound: Bool? = nil
+        /// The answer above every older version; only for questions with older versions (v2).
+        var newestFirst: Bool? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case passed, first, partial
+            case allFound = "all_found"
+            case newestFirst = "newest_first"
+        }
     }
 
     let corpusVersion: Int
@@ -239,7 +441,10 @@ struct Baseline: Codable {
     init(corpusVersion: Int, results: [QueryResult]) {
         self.corpusVersion = corpusVersion
         self.queries = Dictionary(uniqueKeysWithValues: results.map {
-            ($0.query.id, Entry(passed: $0.passed, first: $0.first, partial: $0.partial))
+            ($0.query.id, Entry(
+                passed: $0.passed, first: $0.first, partial: $0.partial,
+                allFound: $0.query.needAll == true ? $0.allFound : nil,
+                newestFirst: $0.olderVersions.isEmpty ? nil : $0.newestFirst))
         })
     }
 
@@ -262,11 +467,15 @@ enum Report {
     static func describe(_ result: QueryResult) -> String {
         let got = result.returned.isEmpty ? "no match" : result.returned.prefix(5).joined(separator: ", ")
             + (result.returned.count > 5 ? " (+\(result.returned.count - 5))" : "")
-        let wanted = result.shouldMiss ? "no match" : result.query.relevant.joined(separator: " or ")
+        var wanted = result.shouldMiss ? "no match" : result.query.relevant.joined(separator: result.query.needAll == true ? " and " : " or ")
+        if !result.olderVersions.isEmpty { wanted += " above older \(result.olderVersions.joined(separator: ", "))" }
         return "wanted \(wanted), got \(got)"
     }
 
-    static func markdown(_ corpus: Corpus, _ results: [QueryResult]) -> String {
+    /// `source` is the test set's file name. A set with categories (v2) also gets the category
+    /// table, the needed-notes and newest-version columns, and capture dates; v1's report is unchanged.
+    static func markdown(_ corpus: Corpus, _ results: [QueryResult], source: String) -> String {
+        let extended = corpus.categories != nil
         var out: [String] = []
         func line(_ text: String = "") { out.append(text) }
         func pct(_ part: Int, _ whole: Int) -> String {
@@ -276,18 +485,30 @@ enum Report {
             let s = Score(group)
             let mrr = s.findCount == 0 ? "–" : String(format: "%.2f", s.reciprocalRankSum / Double(s.findCount))
             let wrong = s.findCount == 0 ? "–" : String(format: "%.1f", Double(s.wrongShown) / Double(s.findCount))
-            return "| \(label) | \(pct(s.found, s.findCount)) | \(pct(s.top1, s.findCount)) | \(pct(s.top3, s.findCount)) | \(mrr) | \(wrong) | \(pct(s.flaggedPartial, s.findCount)) | \(pct(s.saidNoMatch, s.missCount)) | \(pct(s.honestAnswers, s.missCount)) |"
+            let added = extended
+                ? " \(pct(s.allFound, s.needAllCount)) | \(pct(s.newestFirst, s.olderCount)) | \(pct(s.olderAbove, s.olderCount)) |" : ""
+            return "| \(label) | \(pct(s.found, s.findCount)) | \(pct(s.top1, s.findCount)) | \(pct(s.top3, s.findCount)) | \(mrr) | \(wrong) | \(pct(s.flaggedPartial, s.findCount)) |\(added) \(pct(s.saidNoMatch, s.missCount)) | \(pct(s.honestAnswers, s.missCount)) |"
         }
-        let header = "| | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial | Said \"no match\" | Honest answer (no match, or flagged partial) |"
-        let divider = "|---|---|---|---|---|---|---|---|---|"
+        let addedHeader = extended ? " Every needed note shown | Newest version above older ones | Older version shown first |" : ""
+        let header = "| | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial |\(addedHeader) Said \"no match\" | Honest answer (no match, or flagged partial) |"
+        let divider = extended ? "|---|---|---|---|---|---|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|---|---|"
+        let all = Score(results)
 
-        line("# Recall benchmark — generated report")
+        line(extended ? "# Recall benchmark v\(corpus.version) — generated report" : "# Recall benchmark — generated report")
         line()
-        line("Generated by `scripts/recall_benchmark.sh` from `docs/quality/evals/recall_golden_v1.json` (corpus v\(corpus.version)); do not edit by hand. Decision: `DECISIONS.md` ADR-249.")
+        line("Generated by `scripts/recall_benchmark.sh` from `docs/quality/evals/\(source)` (corpus v\(corpus.version)); do not edit by hand. Decision: `DECISIONS.md` ADR-249.")
         line()
         line("**What this measures:** the shipping word rules (`RecallMatching`, FTS5 in `SQLiteMemoryRepository`) through `RepositoryRecallService`, on the real SQLite store, with the app's limit of \(RecallBenchmarkTests.appLimit) results. \(corpus.notes.count) invented notes, \(results.count) questions.")
         line()
         line("**What it does not measure:** real users, real notes or real wording. Labels: \(corpus.labelledBy)")
+        if extended {
+            line()
+            line("**Categories** (after LongMemEval): knowledge updates (a fact changed; the newest note must come before the older ones), temporal (when something happened, the last time it did, or what was noted in a period), multi-session (the answer needs two notes saved on different days), and abstention (`should_miss`: nothing saved answers it).")
+            line()
+            line("**Time:** notes are saved with their capture dates, oldest first. \(corpus.timeRules ?? "Now: \(corpus.now ?? "–").")")
+            line()
+            line("Recall itself takes no clock and reads no dates: it has no time filter, and it orders notes by how many question words they match, then by the FTS5 bm25 score. The capture date is not a sort key; only the fallback scan reads the newest notes first. Low scores on updates and time questions are expected. They are the starting point later recall changes are measured against, not a target.")
+        }
         line()
         line("## Summary")
         line()
@@ -297,7 +518,22 @@ enum Report {
         line(row("English questions", results.filter { $0.query.lang == "en" }))
         line(row("Polish questions", results.filter { $0.query.lang == "pl" }))
         line()
-        line("Found, first, top 3, MRR, wrong notes and \"flagged partial\" count only questions that have an answer; for those, a partial flag is a false alarm, since the note does answer. \"No match\" and \"honest answer\" count only the \(Score(results).missCount) questions that have none. A flagged partial answer still lists the notes, but says which words no note has (ADR-251).")
+        line("Found, first, top 3, MRR, wrong notes and \"flagged partial\" count only questions that have an answer; for those, a partial flag is a false alarm, since the note does answer. \"No match\" and \"honest answer\" count only the \(all.missCount) questions that have none. A flagged partial answer still lists the notes, but says which words no note has (ADR-251).")
+        if extended {
+            line()
+            line("\"Every needed note shown\" counts the \(all.needAllCount) questions whose answer needs all of its notes (two sessions, or every note of a period). \"Newest version above older ones\" counts the \(all.olderCount) questions with an older version (a changed fact, or an earlier time it happened): the answer is listed and no older version is above it. \"Older version shown first\" is the reverse: an older version is listed above the answer, or without it. Older versions count as wrong notes.")
+            line()
+            line("## By category")
+            line()
+            line(header)
+            line(divider)
+            for category in corpus.categories ?? [] {
+                let group = results.filter { $0.query.tags.contains(category) }
+                line(row("`\(category)` (\(group.count))", group))
+                line(row("`\(category)`, English", group.filter { $0.query.lang == "en" }))
+                line(row("`\(category)`, Polish", group.filter { $0.query.lang == "pl" }))
+            }
+        }
         line()
         line("## By kind of question")
         line()
@@ -323,6 +559,25 @@ enum Report {
         for result in late {
             line("- **\(result.query.id)** \"\(result.query.query)\" — right note at \(result.rank.map(String.init) ?? "?"); \(describe(result))")
         }
+        if extended {
+            line()
+            line("## Older version shown first")
+            line()
+            let outdated = results.filter(\.olderAbove)
+            if outdated.isEmpty { line("None.") }
+            for result in outdated {
+                line("- **\(result.query.id)** \"\(result.query.query)\" — \(describe(result))")
+            }
+            line()
+            line("## Not every needed note shown")
+            line()
+            let short = results.filter { $0.query.needAll == true && !$0.allFound }
+            if short.isEmpty { line("None.") }
+            for result in short {
+                let missing = result.query.relevant.filter { !result.returned.contains($0) }
+                line("- **\(result.query.id)** \"\(result.query.query)\" — missing \(missing.joined(separator: ", ")); \(describe(result))")
+            }
+        }
         line()
         line("## Answerable, but flagged as partial")
         line()
@@ -340,20 +595,25 @@ enum Report {
         line("|---|---|---|---|---|---|")
         // "partial" marks an answer flagged as covering only part of the question.
         for result in results {
-            let wanted = result.shouldMiss ? "no match" : result.query.relevant.joined(separator: ", ")
+            var wanted = result.shouldMiss ? "no match" : result.query.relevant.joined(separator: ", ")
+            if result.query.needAll == true { wanted += " (all)" }
+            if !result.olderVersions.isEmpty { wanted += "; older: \(result.olderVersions.joined(separator: ", "))" }
             let got = result.returned.isEmpty ? "no match" : result.returned.prefix(5).joined(separator: ", ")
                 + (result.returned.count > 5 ? " (+\(result.returned.count - 5))" : "")
             var verdict = !result.passed ? "FAIL" : result.first ? "pass" : "pass (not first)"
             if result.partial { verdict += ", partial" }
+            if result.query.needAll == true, result.passed, !result.allFound { verdict += ", not all shown" }
+            if result.olderAbove { verdict += ", older first" }
             line("| \(result.query.id) | \(result.query.lang) | \(result.query.query.replacingOccurrences(of: "|", with: "\\|")) | \(wanted) | \(got) | \(verdict) |")
         }
         line()
         line("## Notes")
         line()
-        line("| ID | Lang | Text |")
-        line("|---|---|---|")
+        line(extended ? "| ID | Lang | Captured (UTC) | Text |" : "| ID | Lang | Text |")
+        line(extended ? "|---|---|---|---|" : "|---|---|---|")
         for note in corpus.notes {
-            line("| \(note.id) | \(note.lang) | \(note.text.replacingOccurrences(of: "|", with: "\\|")) |")
+            let captured = extended ? " \(note.capturedAt ?? "–") |" : ""
+            line("| \(note.id) | \(note.lang) |\(captured) \(note.text.replacingOccurrences(of: "|", with: "\\|")) |")
         }
         return out.joined(separator: "\n") + "\n"
     }
