@@ -1065,9 +1065,13 @@ public enum VoiceToolReply {
             lines.append("Found \(candidates.count) \(noun) (exact text, newest wording):")
         }
         lines.append(ToolData.block(shown.map { candidate in
-            let flag = mayDisagree.contains(candidate.memoryID) ? " [may disagree]" : ""
+            var flag = mayDisagree.contains(candidate.memoryID) ? " [may disagree]" : ""
+            if candidate.match == .closeInMeaning { flag += " [close in meaning]" }
             return "- \"\(ToolData.clean(candidate.record.currentText))\" (saved \(timestamp(candidate.record.capturedAt)))\(flag)"
         }))
+        if shown.contains(where: { $0.match == .closeInMeaning }) {
+            lines.append("Notes marked [close in meaning] don't contain the words of the search; they were found because their meaning is close. Say so (\"I found a note that may be what you mean\") and let the user confirm it is the one. Never present one as an exact match.")
+        }
         if !mayDisagree.isEmpty {
             lines.append("Notes marked [may disagree] give different numbers for the same thing. Mention each one with when it was saved and let the user decide which is current. Do not pick one.")
         }

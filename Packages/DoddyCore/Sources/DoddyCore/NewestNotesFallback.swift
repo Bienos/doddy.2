@@ -52,3 +52,24 @@ extension VoiceToolReply {
         return lines.joined(separator: "\n")
     }
 }
+
+extension VoiceToolReply {
+    /// Hybrid recall's answer (off by default). Coverage is judged on the searched words, without the time words. With
+    /// a period, only notes saved in it were searched, and the reply says which period; the newest-notes fallback is
+    /// left out then, since those notes are outside it.
+    public static func search(_ result: HybridRecallResult, newest: NewestNotes, calendar: Calendar = .current) -> String {
+        guard let period = result.period else { return search(result.outcome, question: result.searchedWords, newest: newest) }
+        let last = period.end.addingTimeInterval(-1)
+        let range = "\(localText(period.start, hasTime: false, calendar: calendar)) to \(localText(last, hasTime: false, calendar: calendar))"
+        let scope = "Searched only notes saved from \(range), the period the user named:\n" + ToolData.block(["\"\(ToolData.clean(period.phrase))\""])
+        guard case .matches(let found) = result.outcome, !found.isEmpty else {
+            return scope + "\nNo saved note from that period matched. Tell the user you found nothing saved then. Do not guess."
+        }
+        if found.allSatisfy({ $0.match == .savedInPeriod }) {
+            return scope + "\nEvery note saved in that period, newest first (exact text, newest wording):\n"
+                + ToolData.block(found.prefix(10).map { "- \"\(ToolData.clean($0.record.currentText))\" (saved \(timestamp($0.record.capturedAt)))" })
+                + (found.count > 10 ? "\n…and \(found.count - 10) more from that period." : "")
+        }
+        return scope + "\n" + search(result.outcome, question: result.searchedWords)
+    }
+}

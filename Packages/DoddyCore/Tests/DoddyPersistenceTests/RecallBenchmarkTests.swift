@@ -18,6 +18,11 @@ import XCTest
 /// - `DODDY_RECALL_REPORT=<path>` / `DODDY_RECALL_REPORT_V2=<path>` also write the Markdown reports.
 /// - `DODDY_RECALL_UPDATE_BASELINE=1` rewrites the baselines from this run instead of checking them.
 /// `scripts/recall_benchmark.sh` does both.
+///
+/// Each set also runs through hybrid recall (`HybridRecallService`, off in the app by default) with the test embedder
+/// (`HashedWordEmbedder`: words and spelling, not meaning), against its own baselines
+/// (`recall_baseline_v1_hybrid.json`, `recall_baseline_v2_hybrid.json`). Apple's on-device model can't run on Linux,
+/// so the real meaning search is not measured here.
 final class RecallBenchmarkTests: XCTestCase {
     static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -26,6 +31,8 @@ final class RecallBenchmarkTests: XCTestCase {
     static let baselineURL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v1.json")
     static let corpusV2URL = repoRoot.appendingPathComponent("docs/quality/evals/recall_golden_v2.json")
     static let baselineV2URL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v2.json")
+    static let hybridBaselineURL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v1_hybrid.json")
+    static let hybridBaselineV2URL = repoRoot.appendingPathComponent("docs/quality/evals/recall_baseline_v2_hybrid.json")
     /// The app asks for 20 (`MemoryStore.recall`, `AssistantService`), and Find shows all of them.
     static let appLimit = 20
 
@@ -185,48 +192,55 @@ final class RecallBenchmarkTests: XCTestCase {
     }
 
     func testRecallBenchmarkHasNoRegressions() async throws {
-        try await Self.check(Self.corpusURL, baseline: Self.baselineURL, reportVariable: "DODDY_RECALL_REPORT")
+        try await Self.check(Self.corpusURL, baseline: Self.baselineURL, hybridBaseline: Self.hybridBaselineURL, reportVariable: "DODDY_RECALL_REPORT")
     }
 
     func testRecallBenchmarkV2HasNoRegressions() async throws {
-        try await Self.check(Self.corpusV2URL, baseline: Self.baselineV2URL, reportVariable: "DODDY_RECALL_REPORT_V2")
+        try await Self.check(Self.corpusV2URL, baseline: Self.baselineV2URL, hybridBaseline: Self.hybridBaselineV2URL, reportVariable: "DODDY_RECALL_REPORT_V2")
     }
 
-    static func check(_ corpusURL: URL, baseline baselineURL: URL, reportVariable: String) async throws {
+    /// The word search and hybrid recall, each against its own baseline; one report with both.
+    static func check(_ corpusURL: URL, baseline baselineURL: URL, hybridBaseline hybridURL: URL, reportVariable: String) async throws {
         let corpus = try Corpus.load(corpusURL)
         let results = try await run(corpus)
+        let hybrid = try await run(corpus, hybrid: true)
         let env = ProcessInfo.processInfo.environment
 
         if let path = env[reportVariable], !path.isEmpty {
-            try Report.markdown(corpus, results, source: corpusURL.lastPathComponent)
+            try Report.markdown(corpus, results, hybrid: hybrid, source: corpusURL.lastPathComponent)
                 .write(toFile: path, atomically: true, encoding: .utf8)
         }
         if env["DODDY_RECALL_UPDATE_BASELINE"] == "1" {
             try Baseline(corpusVersion: corpus.version, results: results).write(baselineURL)
+            try Baseline(corpusVersion: corpus.version, results: hybrid).write(hybridURL)
             return
         }
+        try compare(corpus, results, baseline: baselineURL, label: "")
+        try compare(corpus, hybrid, baseline: hybridURL, label: " (hybrid)")
+    }
 
+    static func compare(_ corpus: Corpus, _ results: [QueryResult], baseline baselineURL: URL, label: String) throws {
         let baseline = try Baseline.load(baselineURL)
         XCTAssertEqual(baseline.corpusVersion, corpus.version, "baseline is for another corpus version")
         var improved: [String] = []
         for result in results {
             guard let before = baseline.queries[result.query.id] else {
-                XCTFail("\(result.query.id) has no baseline; run scripts/recall_benchmark.sh --update-baseline")
+                XCTFail("\(result.query.id)\(label) has no baseline; run scripts/recall_benchmark.sh --update-baseline")
                 continue
             }
             if !result.shouldMiss, before.partial == false, result.partial {
-                XCTFail("\(result.query.id) \"\(result.query.query)\" is now flagged as a partial match: \(Report.describe(result))")
+                XCTFail("\(result.query.id)\(label) \"\(result.query.query)\" is now flagged as a partial match: \(Report.describe(result))")
             }
             if before.passed && !result.passed {
-                XCTFail("\(result.query.id) \"\(result.query.query)\" regressed: \(Report.describe(result))")
+                XCTFail("\(result.query.id)\(label) \"\(result.query.query)\" regressed: \(Report.describe(result))")
             } else if before.first && !result.first {
-                XCTFail("\(result.query.id) \"\(result.query.query)\" no longer puts a right note first: \(Report.describe(result))")
+                XCTFail("\(result.query.id)\(label) \"\(result.query.query)\" no longer puts a right note first: \(Report.describe(result))")
             }
             if before.allFound == true && !result.allFound {
-                XCTFail("\(result.query.id) \"\(result.query.query)\" no longer shows every note the answer needs: \(Report.describe(result))")
+                XCTFail("\(result.query.id)\(label) \"\(result.query.query)\" no longer shows every note the answer needs: \(Report.describe(result))")
             }
             if before.newestFirst == true && !result.newestFirst {
-                XCTFail("\(result.query.id) \"\(result.query.query)\" no longer puts the newest version above older ones: \(Report.describe(result))")
+                XCTFail("\(result.query.id)\(label) \"\(result.query.query)\" no longer puts the newest version above older ones: \(Report.describe(result))")
             }
             if (!before.passed && result.passed) || (!before.first && result.first)
                 || (!result.shouldMiss && before.partial == true && !result.partial)
@@ -235,13 +249,13 @@ final class RecallBenchmarkTests: XCTestCase {
             }
         }
         if !improved.isEmpty {
-            print("Recall benchmark v\(corpus.version): improved \(improved.joined(separator: ", ")); raise the baseline with scripts/recall_benchmark.sh --update-baseline")
+            print("Recall benchmark v\(corpus.version)\(label): improved \(improved.joined(separator: ", ")); raise the baseline with scripts/recall_benchmark.sh --update-baseline")
         }
     }
 
     // MARK: Running
 
-    static func run(_ corpus: Corpus) async throws -> [QueryResult] {
+    static func run(_ corpus: Corpus, hybrid: Bool = false) async throws -> [QueryResult] {
         let repo = try SQLiteMemoryRepository.inMemory()
         var noteIDByRecord: [UUID: String] = [:]
         // A note without captured_at (all of v1) is one minute after the one before it, oldest
@@ -255,6 +269,7 @@ final class RecallBenchmarkTests: XCTestCase {
             let saved = try await repo.save(NewMemory(text: note.text, capturedAt: capturedAt))
             noteIDByRecord[saved.id] = note.id
         }
+        if hybrid { return try await runHybrid(corpus, repo, noteIDByRecord, lastNote: dated.map(\.1).max() ?? t0) }
         let recall = RepositoryRecallService(repository: repo)
         var results: [QueryResult] = []
         for query in corpus.queries {
@@ -265,6 +280,31 @@ final class RecallBenchmarkTests: XCTestCase {
                 // Same check the Find screen and the voice reply make (ADR-251).
                 let partial = RecallCoverage(question: query.query, candidates: candidates).isPartial
                 results.append(QueryResult(query: query, returned: candidates.map { noteIDByRecord[$0.memoryID] ?? "?" }, partial: partial))
+            }
+        }
+        return results
+    }
+
+    /// Hybrid recall over the same store: every note embedded first (as the app does after each save), questions asked
+    /// at the set's "now" (v1 has none: a day after its last note) in UTC with weeks from Monday, as v2's labels read them.
+    static func runHybrid(_ corpus: Corpus, _ repo: SQLiteMemoryRepository, _ noteIDByRecord: [UUID: String], lastNote: Date) async throws -> [QueryResult] {
+        let now = corpus.now.flatMap(Corpus.date) ?? lastNote.addingTimeInterval(86_400)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.firstWeekday = 2
+        let service = HybridRecallService(repository: repo, vectors: repo, embedder: HashedWordEmbedder(), now: { now }, calendar: calendar)
+        _ = try await service.indexAll()
+        var results: [QueryResult] = []
+        for query in corpus.queries {
+            let result = try await service.search(query.query, limit: appLimit, excluding: [])
+            switch result.outcome {
+            case .noMatch:
+                results.append(QueryResult(query: query, returned: [], partial: false))
+            case .matches(let candidates):
+                // Judged on the words searched for, without the time words, as the hybrid screen and voice reply do.
+                let partial = result.coverage?.isPartial ?? false
+                results.append(QueryResult(query: query, returned: candidates.map { noteIDByRecord[$0.memoryID] ?? "?" }, partial: partial,
+                                           closeInMeaning: candidates.filter { $0.match == .closeInMeaning }.count))
             }
         }
         return results
@@ -348,6 +388,8 @@ struct QueryResult {
     let returned: [String]
     /// The answer says no note covers the whole question (`RecallCoverage`, ADR-251).
     let partial: Bool
+    /// How many listed notes were found by meaning only (hybrid recall); 0 for the word search.
+    var closeInMeaning = 0
 
     var shouldMiss: Bool { query.relevant.isEmpty }
     /// 1-based position of the first right note, if any.
@@ -474,7 +516,7 @@ enum Report {
 
     /// `source` is the test set's file name. A set with categories (v2) also gets the category
     /// table, the needed-notes and newest-version columns, and capture dates; v1's report is unchanged.
-    static func markdown(_ corpus: Corpus, _ results: [QueryResult], source: String) -> String {
+    static func markdown(_ corpus: Corpus, _ results: [QueryResult], hybrid: [QueryResult]? = nil, source: String) -> String {
         let extended = corpus.categories != nil
         var out: [String] = []
         func line(_ text: String = "") { out.append(text) }
@@ -533,6 +575,48 @@ enum Report {
                 line(row("`\(category)`, English", group.filter { $0.query.lang == "en" }))
                 line(row("`\(category)`, Polish", group.filter { $0.query.lang == "pl" }))
             }
+        }
+        if let hybrid {
+            line()
+            line("## Hybrid recall (off in the app), with the test embedder")
+            line()
+            line("The same questions through `HybridRecallService`: the word search above fused with a vector search (reciprocal rank fusion, k = 60), notes found by meaning only labelled \"close in meaning\" (at most 3), notes about the same thing newest first, and time words (\"last week\", \"wczoraj\") read as a capture-date period at the set's \"now\" (v1 has none: a day after its last note), UTC, weeks from Monday. It is off by default in the app (`HybridRecallFlag`).")
+            line()
+            line("**The embedder here is not a meaning model.** `HashedWordEmbedder` (tests only) hashes a note's words and their letter trigrams: it relates spellings (\"zapłaciłam\" / \"zapłacone\"), never meanings (\"live\" / \"moved\") or languages. These rows measure the fusion, recency and period steps. Apple's on-device model (`OnDeviceEmbedder`, used in the app) can't run on Linux; it has not been measured, and turning hybrid recall on waits for an on-device run with it.")
+            line()
+            line(header)
+            line(divider)
+            line(row("Word search (shipping)", results))
+            line(row("Hybrid", hybrid))
+            line(row("Hybrid, English questions", hybrid.filter { $0.query.lang == "en" }))
+            line(row("Hybrid, Polish questions", hybrid.filter { $0.query.lang == "pl" }))
+            if extended {
+                for category in corpus.categories ?? [] {
+                    line(row("`\(category)`, word search", results.filter { $0.query.tags.contains(category) }))
+                    line(row("`\(category)`, hybrid", hybrid.filter { $0.query.tags.contains(category) }))
+                }
+            }
+            let answerable = hybrid.filter { !$0.shouldMiss }
+            let closeShown = answerable.map(\.closeInMeaning).reduce(0, +)
+            let closeOnMisses = hybrid.filter(\.shouldMiss).map(\.closeInMeaning).reduce(0, +)
+            line()
+            line("Notes shown as \"close in meaning\" (never as a word match): \(closeShown) on questions that have an answer, \(closeOnMisses) on questions that have none.")
+            line()
+            line("### What hybrid recall changed")
+            line()
+            var changes: [String] = []
+            for (word, mixed) in zip(results, hybrid) {
+                var what: [String] = []
+                if word.passed != mixed.passed { what.append(mixed.passed ? "now found" : "no longer found") }
+                if word.first != mixed.first { what.append(mixed.first ? "now first" : "no longer first") }
+                if word.newestFirst != mixed.newestFirst, !word.olderVersions.isEmpty { what.append(mixed.newestFirst ? "newest version now above older" : "older version now above newest") }
+                if word.query.needAll == true, word.allFound != mixed.allFound { what.append(mixed.allFound ? "every needed note now shown" : "a needed note no longer shown") }
+                if word.partial != mixed.partial, !word.shouldMiss { what.append(mixed.partial ? "now flagged partial" : "no longer flagged partial") }
+                guard !what.isEmpty else { continue }
+                changes.append("- **\(word.query.id)** \"\(word.query.query)\" — \(what.joined(separator: ", ")); hybrid: \(describe(mixed))")
+            }
+            if changes.isEmpty { line("Nothing.") }
+            changes.forEach { line($0) }
         }
         line()
         line("## By kind of question")

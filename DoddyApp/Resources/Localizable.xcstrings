@@ -56631,6 +56631,17 @@
         }
       }
     },
+    "Only notes saved from %@ to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko notatki zapisane od %@ do %@."
+          }
+        }
+      }
+    },
     "Only online shops": {
       "extractionState": "manual",
       "localizations": {

@@ -3264,13 +3264,28 @@ final class VoiceSessionController {
                 return
             }
             do {
-                let recall = ShareableRecallService(base: store.environment.recallService) { PrivateNotesStore.current().ids }
-                let outcome = try await recall.recall(query, limit: 20)
-                // No word matched: the newest notes too, e.g. one saved during this call.
-                let newest = outcome == .noMatch ? await store.newestNotesForVoice(excluding: PrivateNotesStore.current().ids) : .none
-                let currentPrivacy = PrivateNotesStore.current()
-                let shareableNewest = NewestNotes.pick(newest.notes, excluding: currentPrivacy.ids, withPhoto: newest.withPhoto)
-                await reply(call.toolCallId, VoiceToolReply.search(currentPrivacy.shareable(outcome), question: query, newest: shareableNewest))
+                if let hybrid = store.hybridRecallIfOn {
+                    // Hybrid recall (off by default, `HybridRecallFlag`): meaning fused with the words, newest version
+                    // first, time words as dates; close-in-meaning notes are labelled as such. Private notes are left out
+                    // before the search and again after it, as `ShareableRecallService` does.
+                    let excluded = PrivateNotesStore.current().ids
+                    let result = try await hybrid.search(query, limit: 20, excluding: excluded)
+                    let currentPrivacy = PrivateNotes(ids: PrivateNotesStore.current().ids.union(excluded))
+                    let outcome = currentPrivacy.shareable(result.outcome)
+                    // The newest-notes fallback only without a period: those notes would be outside it.
+                    let newest = outcome == .noMatch && result.period == nil ? await store.newestNotesForVoice(excluding: currentPrivacy.ids) : .none
+                    let shareableNewest = NewestNotes.pick(newest.notes, excluding: PrivateNotesStore.current().ids.union(currentPrivacy.ids), withPhoto: newest.withPhoto)
+                    let shared = HybridRecallResult(outcome: outcome, searchedWords: result.searchedWords, period: result.period)
+                    await reply(call.toolCallId, VoiceToolReply.search(shared, newest: shareableNewest))
+                } else {
+                    let recall = ShareableRecallService(base: store.environment.recallService) { PrivateNotesStore.current().ids }
+                    let outcome = try await recall.recall(query, limit: 20)
+                    // No word matched: the newest notes too, e.g. one saved during this call.
+                    let newest = outcome == .noMatch ? await store.newestNotesForVoice(excluding: PrivateNotesStore.current().ids) : .none
+                    let currentPrivacy = PrivateNotesStore.current()
+                    let shareableNewest = NewestNotes.pick(newest.notes, excluding: currentPrivacy.ids, withPhoto: newest.withPhoto)
+                    await reply(call.toolCallId, VoiceToolReply.search(currentPrivacy.shareable(outcome), question: query, newest: shareableNewest))
+                }
             } catch {
                 await reply(call.toolCallId, VoiceToolReply.failed(UserFacingError.message(for: error)), isError: true)
             }

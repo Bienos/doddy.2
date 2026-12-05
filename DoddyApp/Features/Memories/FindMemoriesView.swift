@@ -9,6 +9,9 @@ struct FindMemoriesView: View {
     @State private var isRunning = false
     /// Close in meaning (ADR-227): notes the word search didn't find.
     @State private var meaningHits: [MeaningHit] = []
+    /// Hybrid recall (off by default): the words searched (without time words) and the period the question named.
+    @State private var searchedWords: String?
+    @State private var period: RecallPeriod?
     @FocusState private var focused: Bool
 
     /// `initialQuery` comes from the "Find in Doddy" shortcut; the search runs on appear.
@@ -45,7 +48,15 @@ struct FindMemoriesView: View {
                     if !listHits.isEmpty {
                         ListHitsView(hits: listHits)
                     }
-                    RecallResultsView(outcome: outcome, query: query, foundElsewhere: !listHits.isEmpty || !meaningHits.isEmpty)
+                    if let period {
+                        // Hybrid recall read a period from the question: only notes saved in it were searched.
+                        Text(verbatim: String(format: NSLocalizedString("Only notes saved from %@ to %@.", comment: ""),
+                                              period.start.formatted(date: .abbreviated, time: .omitted),
+                                              period.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted)))
+                            .font(.footnote).foregroundStyle(Theme.secondaryText)
+                            .accessibilityIdentifier("memories.findPeriod")
+                    }
+                    RecallResultsView(outcome: outcome, query: searchedWords ?? query, foundElsewhere: !listHits.isEmpty || !meaningHits.isEmpty)
                     if !meaningHits.isEmpty {
                         MeaningHitsView(hits: meaningHits)
                     }
@@ -64,11 +75,24 @@ struct FindMemoriesView: View {
         let question = query
         outcome = nil
         meaningHits = []
+        searchedWords = nil
+        period = nil
         searchError = nil
         guard !question.allSatisfy(\.isWhitespace) else { isRunning = false; return }
         isRunning = true
         do {
             try await Task.sleep(for: .milliseconds(250))
+            if let hybrid = store.hybridRecallIfOn {
+                // Hybrid recall (off by default): notes close in meaning come labelled within these results, so the
+                // separate meaning search below doesn't run.
+                let answer = try await store.hybridSearch(hybrid, question)
+                guard !Task.isCancelled else { return }
+                outcome = answer.outcome
+                searchedWords = answer.searchedWords
+                period = answer.period
+                isRunning = false
+                return
+            }
             let result = try await store.recall(question)
             guard !Task.isCancelled else { return }
             outcome = result
@@ -225,6 +249,13 @@ private struct RecallResultsView: View {
                                 Label("May disagree with another note", systemImage: "exclamationmark.2")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Theme.accentText)
+                            }
+                            if candidate.match == .closeInMeaning {
+                                // Hybrid recall: found by meaning only, never shown as a word match (DOD-02).
+                                Text("CLOSE IN MEANING")
+                                    .font(.caption2).tracking(1.2).foregroundStyle(Theme.secondaryText)
+                                Text("Not the same words. Check it's the one you meant.")
+                                    .font(.footnote).foregroundStyle(Theme.secondaryText)
                             }
                             // A private note's words only after Face ID (ADR-310), as in the meaning results above.
                             MemoryLinkCard(record: candidate.record, matchedTerms: candidate.matchedTerms,

@@ -2,11 +2,12 @@
 # Recall benchmark (OP-016 / OP-008, ADR-249). Runs RecallBenchmarkTests against the real SQLite
 # store and writes the reports: docs/quality/RECALL_BENCHMARK.md (test set v1: finding a note) and
 # docs/quality/RECALL_BENCHMARK_V2.md (test set v2: knowledge updates, time questions, answers over
-# two notes, questions with no answer).
+# two notes, questions with no answer). Each report also has the hybrid recall run (off in the app; Linux test
+# embedder, not Apple's on-device model) next to the word search.
 #
 #   scripts/recall_benchmark.sh                     check against the baselines, write the reports
-#   scripts/recall_benchmark.sh --update-baseline   also rewrite docs/quality/evals/recall_baseline_v1.json
-#                                                   and recall_baseline_v2.json (do this only on purpose,
+#   scripts/recall_benchmark.sh --update-baseline   also rewrite docs/quality/evals/recall_baseline_v1.json,
+#                                                   recall_baseline_v2.json and their *_hybrid.json (only on purpose,
 #                                                   after an improvement or a corpus change, and commit
 #                                                   the reports with them)
 set -euo pipefail

@@ -5,12 +5,25 @@ import Foundation
 
 /// Verified result of a recall match: always refers to a real stored record.
 public struct MemoryCandidate: Equatable, Sendable {
+    /// How a note was found. The word search finds only `.words`; the others come from hybrid recall (off by
+    /// default) and are never presented as a word match (DOD-02).
+    public enum Match: String, Equatable, Sendable {
+        /// The note has words of the question (`matchedTerms`).
+        case words
+        /// Found by meaning only: no question word is in it. Shown as "close in meaning, check it's the one".
+        case closeInMeaning
+        /// The question named only a period ("What did I note yesterday?") and the note was saved in it.
+        case savedInPeriod
+    }
+
     public let record: MemoryRecord
     public let matchedTerms: [String]
+    public let match: Match
 
-    public init(record: MemoryRecord, matchedTerms: [String]) {
+    public init(record: MemoryRecord, matchedTerms: [String], match: Match = .words) {
         self.record = record
         self.matchedTerms = matchedTerms
+        self.match = match
     }
 
     public var memoryID: UUID { record.id }

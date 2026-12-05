@@ -6,8 +6,12 @@ import NaturalLanguage
 /// token vectors. One model per writing system (Latin covers Polish, English, German and the rest),
 /// so notes and questions in different Latin-script languages can still meet. The model may be
 /// downloaded from Apple once (`requestAssets`); no note or question text leaves the iPhone.
-actor OnDeviceEmbedder: MeaningEmbedder {
+actor OnDeviceEmbedder: MemoryEmbedder {
     private var models: [String: NLContextualEmbedding] = [:]
+
+    /// Stored with each note vector (hybrid recall, `memory_vectors`). Raise `version` whenever the way a vector is
+    /// made changes (the pooling, the text cut, the model), so older vectors are ignored and made again.
+    nonisolated var model: EmbeddingModel { EmbeddingModel(id: "apple.nl-contextual-embedding.mean", version: 1) }
 
     func vector(for text: String) async -> [Float]? {
         let recognizer = NLLanguageRecognizer()
@@ -39,7 +43,8 @@ actor OnDeviceEmbedder: MeaningEmbedder {
     }
 }
 
-/// One index for the app, so note vectors are reused between searches.
+/// One embedder and one index for the app, so the model is loaded once and note vectors are reused between searches.
 enum MeaningService {
-    static let index = MeaningIndex(embedder: OnDeviceEmbedder())
+    static let embedder = OnDeviceEmbedder()
+    static let index = MeaningIndex(embedder: embedder)
 }
