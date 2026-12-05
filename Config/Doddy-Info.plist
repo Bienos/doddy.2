@@ -66,6 +66,13 @@
 		<string>audio</string>
 		<!-- Shared lists (ADR-284): iCloud's silent "a list changed" wake-up. Used for nothing else. -->
 		<string>remote-notification</string>
+		<!-- The background tidy of learned facts (LearnedFactTidyTask, LEARNING_LOOP.md): only while charging,
+		     no network, only with learning on. Merges repeated facts into History; adds and sends nothing. -->
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).learning-tidy</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>

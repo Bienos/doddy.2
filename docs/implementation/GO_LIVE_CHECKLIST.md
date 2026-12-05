@@ -89,7 +89,7 @@ Starts when `V1_SCOPE.md` is marked up.
 | D1 | Store listing in English and Polish | **Open** | No listing text or screenshots. The homepage dropped its design-preview screens (ADR-481), so screenshots must come from the real app | Both |
 | D2 | App Privacy answers | **Partly** | Draft in the privacy policy's Appendix C, with items marked [CONFIRM]. Redo it from the final v1 policy | Both |
 | D3 | Age rating | **Open** | Not answered. The privacy draft §7 depends on it | Owner |
-| D4 | Notes for App Review | **Open** | Explain the microphone, background audio (a conversation continues when the phone locks), full Calendar access, the island's buttons, and how to sign in | Agent drafts, Owner sends |
+| D4 | Notes for App Review | **Open** | Explain the microphone, background audio (a conversation continues when the phone locks), the `processing` background mode (since 5 Dec 2026: a tidy of learned facts on the iPhone while it charges, with learning on; no network, nothing sent), full Calendar access, the island's buttons, and how to sign in | Agent drafts, Owner sends |
 | D5 | Terms of Use | **Open** | None exist. Decide between Apple's standard licence and your own terms (AI answers, actions on your behalf) | Owner, with a lawyer |
 | D6 | Legal read | **Open** | No legal review is recorded (`PRIVACY_GDPR_AI_ACT.md`, `RELEASE_GATES.md` gate 5). Covers the AI disclosure (EU AI Act Article 50) and the voice provider's data processing agreement | Owner |
 | D7 | Paywall decision | **Open** | Free beta. At 1.0, decide paid or free from the beta's measured cost per minute and conversion (pricing v3). Only then StoreKit and the Small Business Program | Owner |

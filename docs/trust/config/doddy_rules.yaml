@@ -179,6 +179,12 @@ memory_policy:
   # the person's answer in Settings renews or retires it (DOD-02, DOD-09, DOD-10).
   changed_fact: retire_with_link_to_newer
   past_review_fact: not_used_until_reconfirmed
+  # Background tidy (5 Dec 2026; LearnedFactTidy in DoddyCore, LEARNING_LOOP.md §13 step 7; DOD-02, DOD-06, DOD-09): while
+  # the iPhone charges, with learning on, two confirmed facts that say the same thing (same kind and scope; same words, or
+  # where the person lives or works with the same whole value) become one: the most recently confirmed stays, the other is
+  # retired with the link (changed_fact path) and shown under History. Facts due for review are only counted. It never adds,
+  # rewords or deletes a fact and sends nothing; at most 20 retirements a run.
+  background_tidy: {requires: [learning_on], runs: charging_only, network: none, adds_facts: never, changes_words: never, deletes: never, repeat_rule: same_kind_scope_and_words_or_same_slot_value, per_run_max: 20}
   unrelated_sensitive_recall: forbidden
   cross_user_isolation: required
 privacy_policy:
