@@ -139,6 +139,18 @@ final class CallsModel {
         }
     }
 
+    /// "Show these again": every kind the person asked for less of goes back to its default; the screen then shows what
+    /// the server kept. A failure changes nothing and says so.
+    func showAllAgain() async {
+        guard let client else { return }
+        do {
+            self.brief = try await client.showAllAgain()
+            self.briefMessage = nil
+        } catch {
+            self.briefMessage = "\(BriefWords.saveFailed(.current)) \(Self.text(for: error))"
+        }
+    }
+
     /// On: switch the copy on, then upload what is on the phone now. Off: the server deletes it.
     /// If the upload fails after the server switched the copy on, the switch shows on (as the
     /// server reports), the message says the memories aren't copied yet, and the upload is tried

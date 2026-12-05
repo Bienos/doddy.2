@@ -14,13 +14,28 @@ public struct DailyBriefState: Codable, Equatable, Sendable {
     public let language: String
     /// What the gate held in the last two days, per kind and reason, newest first.
     public let waiting: [WaitingItem]
+    /// The reason codes the person asked "less like this" for; empty from a server that doesn't know it yet.
+    public let lessLikeThis: [String]
 
-    public init(enabled: Bool, time: String, language: String, waiting: [WaitingItem]) {
+    public init(enabled: Bool, time: String, language: String, waiting: [WaitingItem], lessLikeThis: [String] = []) {
         self.enabled = enabled
         self.time = time
         self.language = language
         self.waiting = waiting
+        self.lessLikeThis = lessLikeThis
     }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        time = try c.decode(String.self, forKey: .time)
+        language = try c.decode(String.self, forKey: .language)
+        waiting = try c.decode([WaitingItem].self, forKey: .waiting)
+        lessLikeThis = try c.decodeIfPresent([String].self, forKey: .lessLikeThis) ?? []
+    }
+
+    /// Whether the person asked for less of this kind.
+    public func isLessened(_ reason: String) -> Bool { lessLikeThis.contains(reason) }
 
     /// Hour and minute of `time`, or 08:30 when the server sent something unreadable.
     public var clock: (hour: Int, minute: Int) {
@@ -53,6 +68,39 @@ public struct WaitingItem: Codable, Equatable, Sendable, Identifiable {
 
     /// Where the items of this kind wait in the app.
     public var place: WaitingPlace { WaitingPlace(source: source) }
+
+    /// The reason in plain fixed words ("Why this?"); nil for a code this build doesn't know.
+    public var why: ProactiveReason? { ProactiveReason(rawValue: reason) }
+}
+
+/// The reason codes of the server's gate (`server/messaging/src/proactiveGate.ts`, `REASONS`) that the app explains in
+/// fixed words ("Why this?"). Never model text: the app maps each case to a line of its own.
+public enum ProactiveReason: String, Equatable, Sendable, CaseIterable {
+    // Things Doddy tells on his own: "Less like this" applies.
+    case priceBelowLimit = "price_below_limit"
+    case watchStopped = "watch_stopped"
+    case fareBelowLimit = "fare_below_limit"
+    case fareBelowTypical = "fare_below_typical"
+    case dealFound = "deal_found"
+    case storyOnTopic = "story_on_topic"
+    // Results the person asked for and waits for: never lowered.
+    case taskDone = "task_done"
+    case taskFailed = "task_failed"
+    case itemReady = "item_ready"
+    case itemNeedsLook = "item_needs_look"
+    case itemFailed = "item_failed"
+    case callAnswered = "call_answered"
+    case fileReady = "file_ready"
+    case fileFailed = "file_failed"
+    case radarSummary = "radar_summary"
+
+    /// "Less like this" can be asked for this kind (the server's `adjustable`: routine kinds only).
+    public var canLessen: Bool {
+        switch self {
+        case .priceBelowLimit, .watchStopped, .fareBelowLimit, .fareBelowTypical, .dealFound, .storyOnTopic: true
+        default: false
+        }
+    }
 }
 
 /// The screen where held items of a kind are; the app's screens wire each one, DoddyCore only says which.
@@ -97,6 +145,28 @@ extension DoddyServerClient {
         else { throw Self.error(from: response) }
         return value
     }
+
+    /// "Less like this" for one kind (`on`), or that kind back to its default; returns what the server now has. It only
+    /// ever lowers: nothing here can make Doddy tell more than the default (DOD-10).
+    public func setLessLikeThis(_ reason: ProactiveReason, on: Bool) async throws -> DailyBriefState {
+        let response = try await authorized(.put, "/v1/brief/less-like-this", body: try Self.json(LessLikeThisBody(reason: reason.rawValue, on: on)))
+        guard response.status == 200, let value = try? JSONDecoder().decode(DailyBriefState.self, from: response.body)
+        else { throw Self.error(from: response) }
+        return value
+    }
+
+    /// "Show these again": every kind back to its default.
+    public func showAllAgain() async throws -> DailyBriefState {
+        let response = try await authorized(.delete, "/v1/brief/less-like-this", body: nil)
+        guard response.status == 200, let value = try? JSONDecoder().decode(DailyBriefState.self, from: response.body)
+        else { throw Self.error(from: response) }
+        return value
+    }
+}
+
+struct LessLikeThisBody: Encodable, Equatable {
+    let reason: String
+    let on: Bool
 }
 
 private struct BriefErrorBody: Decodable { let error: String }

@@ -437,6 +437,13 @@ struct CallsOptionsPage: View {
                     }
                     .accessibilityIdentifier("brief.time")
                 }
+                // "Less like this" given on Waiting for you, undone here for every kind at once (DOD-10: back to the
+                // default, never above it).
+                if !b.lessLikeThis.isEmpty {
+                    LabeledContent("Kinds you asked for less of", value: "\(b.lessLikeThis.count)")
+                    Button("Show these again") { Task { await model.showAllAgain() } }
+                        .accessibilityIdentifier("brief.showAgain")
+                }
                 if let message = model.briefMessage {
                     Label { Text(verbatim: message) } icon: { Image(systemName: "info.circle") }
                         .font(.footnote)

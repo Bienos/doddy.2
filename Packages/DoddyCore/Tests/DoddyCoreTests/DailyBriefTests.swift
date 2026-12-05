@@ -68,6 +68,40 @@ final class DailyBriefTests: XCTestCase {
         XCTAssertFalse(ServerPushKind.brief.opensMessages)
     }
 
+    func testLessLikeThisDecodesAndAnOlderServerMeansNone() throws {
+        let older = try JSONDecoder().decode(DailyBriefState.self, from: Data(serverJSON.utf8))
+        XCTAssertEqual(older.lessLikeThis, [])
+        let newer = try JSONDecoder().decode(DailyBriefState.self, from: Data(
+            #"{"enabled":true,"time":"08:30","language":"en","waiting":[],"lessLikeThis":["deal_found"]}"#.utf8))
+        XCTAssertTrue(newer.isLessened("deal_found"))
+        XCTAssertFalse(newer.isLessened("story_on_topic"))
+        XCTAssertEqual(older.waiting.map(\.why), [.fareBelowTypical, .dealFound])
+        XCTAssertNil(WaitingItem(source: "x", reason: "something_new", count: 1, lastAt: "").why)
+    }
+
+    func testOnlyKindsDoddyTellsOnHisOwnCanBeLessened() {
+        // The server's REASONS with urgency "routine" (proactiveGate.ts); results the person waits for never.
+        XCTAssertEqual(Set(ProactiveReason.allCases.filter(\.canLessen).map(\.rawValue)),
+                       ["price_below_limit", "watch_stopped", "fare_below_limit", "fare_below_typical", "deal_found", "story_on_topic"])
+        XCTAssertFalse(ProactiveReason.taskDone.canLessen)
+        XCTAssertFalse(ProactiveReason.radarSummary.canLessen)
+    }
+
+    func testLessLikeThisAndShowAgainSendTheKindOnly() async throws {
+        let ok = Result<ServerResponse, any Error>.success(ServerResponse(status: 200, body: Data(serverJSON.utf8)))
+        let transport = StepTransport([ok, ok])
+        let client = DoddyServerClient(transport: transport, credentials: FixedCredentials(token: "t"))
+        _ = try await client.setLessLikeThis(.dealFound, on: true)
+        _ = try await client.showAllAgain()
+        let sent = await transport.sent
+        XCTAssertEqual(sent.map(\.path), ["/v1/brief/less-like-this", "/v1/brief/less-like-this"])
+        XCTAssertEqual(sent.map(\.method), [.put, .delete])
+        let body = sent.first?.body.flatMap { String(data: $0, encoding: .utf8) }
+        XCTAssertTrue(body?.contains(#""reason":"deal_found""#) == true)
+        XCTAssertTrue(body?.contains(#""on":true"#) == true)
+        XCTAssertNil(sent.last?.body)
+    }
+
     func testKindsReadAsTheNotificationGroupsThem() {
         XCTAssertEqual(BriefWords.kind("deal_watch", .english), "Leaflet deals")
         XCTAssertEqual(BriefWords.kind("fare_watch", .polish), "Loty")

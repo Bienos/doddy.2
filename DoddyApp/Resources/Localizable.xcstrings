@@ -1167,6 +1167,17 @@
         }
       }
     },
+    "A call Doddy made for you has an answer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozmowa, którą Doddy przeprowadził dla Ciebie, ma odpowiedź."
+          }
+        }
+      }
+    },
     "A call for this card is already on or waiting for its time.": {
       "extractionState": "manual",
       "localizations": {
@@ -1329,6 +1340,39 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "A file you asked for is ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamówiony plik jest gotowy."
+          }
+        }
+      }
+    },
+    "A flight you watch is cheaper than usual for that route.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obserwowany lot jest tańszy niż zwykle na tej trasie."
+          }
+        }
+      }
+    },
+    "A flight you watch is within your price limit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obserwowany lot mieści się w Twoim limicie ceny."
           }
         }
       }
@@ -1596,6 +1640,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "A leaflet offer matched something you watch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oferta z gazetki pasuje do czegoś, czego pilnujesz."
           }
         }
       }
@@ -2421,6 +2476,28 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "A price watch you set up stopped checking.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obserwowana cena przestała być sprawdzana."
+          }
+        }
+      }
+    },
+    "A price you watch dropped below the limit you set.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obserwowana cena spadła poniżej ustawionego limitu."
           }
         }
       }
@@ -3569,6 +3646,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法读取一条已存储的记忆。没有删除任何内容。如果反复出现，请在“设置 › Doddy's memory”中创建备份文件。"
+          }
+        }
+      }
+    },
+    "A story matched a topic on your radar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artykuł pasuje do tematu na Twoim radarze."
+          }
+        }
+      }
+    },
+    "A task you gave Doddy finished.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zadanie zlecone Doddy'emu jest skończone."
           }
         }
       }
@@ -16810,6 +16909,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nieodczytane: %lld. Są pominięte, nie zgadywane."
+          }
+        }
+      }
+    },
+    "Couldn't save that. Nothing changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się tego zapisać. Nic się nie zmieniło."
           }
         }
       }
@@ -34395,6 +34505,17 @@
         }
       }
     },
+    "Hide why": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj powód"
+          }
+        }
+      }
+    },
     "High": {
       "extractionState": "manual",
       "localizations": {
@@ -37631,6 +37752,17 @@
         }
       }
     },
+    "It wasn't urgent, so it waited here for your daily brief instead of a notification.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To nie było pilne, więc zamiast powiadomienia czekało tutaj na podsumowanie dnia."
+          }
+        }
+      }
+    },
     "It's deleted from Doddy's server and this iPhone. Doddy's server also deletes Anthropic's working copies.": {
       "extractionState": "manual",
       "localizations": {
@@ -40219,6 +40351,17 @@
         }
       }
     },
+    "Kinds you asked for less of": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rodzaje, których ma być mniej"
+          }
+        }
+      }
+    },
     "Kiwi.com found no flights for these days. Try other days or a nearby airport.": {
       "extractionState": "manual",
       "localizations": {
@@ -41389,6 +41532,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Długość"
+          }
+        }
+      }
+    },
+    "Less like this": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mniej takich"
           }
         }
       }
@@ -77243,6 +77397,17 @@
         }
       }
     },
+    "Show these again": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokazuj je znowu"
+          }
+        }
+      }
+    },
     "Show this list on your Lock Screen?": {
       "extractionState": "manual",
       "localizations": {
@@ -78767,6 +78932,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coś poszło nie tak na serwerze Doddy’ego. Nic nie zostało sprawdzone."
+          }
+        }
+      }
+    },
+    "Something you asked Doddy to keep an eye on changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmieniło się coś, czego Doddy miał pilnować."
+          }
+        }
+      }
+    },
+    "Something you asked Doddy to make is ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rzecz, którą Doddy miał zrobić, jest gotowa."
           }
         }
       }
@@ -104938,6 +105125,17 @@
         }
       }
     },
+    "Why this?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dlaczego to?"
+          }
+        }
+      }
+    },
     "Widgets": {
       "extractionState": "manual",
       "localizations": {
@@ -106478,6 +106676,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoja prośba"
+          }
+        }
+      }
+    },
+    "You asked for less like this, so these no longer interrupt you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na Twoją prośbę takie rzeczy już Ci nie przerywają."
           }
         }
       }
@@ -109918,6 +110127,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的问题还在输入框里。你保存的笔记不受影响。"
+          }
+        }
+      }
+    },
+    "Your radar's daily summary, at the time you chose.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codzienne podsumowanie radaru, o wybranej przez Ciebie godzinie."
           }
         }
       }

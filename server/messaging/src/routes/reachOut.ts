@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parse, type Deps } from "../app.js";
 import { principal, requireDevice } from "../auth.js";
 import { smsNumber } from "../outbox.js";
+import { logSignal } from "../proactiveGate.js";
 import { reachOutSettings, saveReachOutSettings, UNASKED_TEXTS_PER_DAY } from "../reachOut.js";
 
 // The user's two switches for Doddy reaching them on his own (reachOut.ts, decision 2026-11-30-doddy-reaches-you):
@@ -36,6 +37,10 @@ export const reachOutRoutes = (deps: Deps): FastifyPluginAsync => async (app) =>
     const { accountId } = principal(req);
     const cur = await reachOutSettings(db, accountId);
     await saveReachOutSettings(db, accountId, { push: b.notifications ?? cur.push, text: b.texts ?? cur.text });
+    // The owner's count of the switch turned off (and on again): codes and the time only (proactive:digest).
+    if (b.notifications !== undefined && b.notifications !== cur.push) {
+      await logSignal(db, accountId, b.notifications ? "notifications_on" : "notifications_off", null);
+    }
     return view(accountId);
   });
 };
