@@ -196,6 +196,14 @@ export const ANTHROPIC_FILE_CLEANUP = "anthropic_file";
 const TOKEN_FLOOR_KEPT_DAYS = 31;
 
 /**
+ * The large retention deletes go this many rows per statement, so none comes near the 10 s statement_timeout (`db.ts`)
+ * however big a table grows. At most `PRUNE_MAX_BATCHES` per table (per person, for the newest-200 receipts rule) in one
+ * run: whatever is left goes in the next hourly run.
+ */
+export const PRUNE_BATCH = 5_000;
+const PRUNE_MAX_BATCHES = 100;
+
+/**
  * What `eraseUser` did: rows deleted per table, rows still found after (0 when complete), removals
  * owed, and the second (since 1970) before which the person's earlier sign-in tokens stopped working.
  */
@@ -584,6 +592,14 @@ export const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS claude_usage_user ON claude_usage(user_id, created_at);
   CREATE INDEX IF NOT EXISTS claude_usage_request ON claude_usage(user_id, request_id);
   CREATE INDEX IF NOT EXISTS claude_usage_age ON claude_usage(created_at);
+  -- For the hourly retention deletes (Store.prune and the prune* steps), which filter on these columns alone.
+  CREATE INDEX IF NOT EXISTS usage_period ON usage(period);
+  CREATE INDEX IF NOT EXISTS receipts_age ON receipts(created_at);
+  CREATE INDEX IF NOT EXISTS tool_receipts_age ON tool_receipts(created_at);
+  CREATE INDEX IF NOT EXISTS payment_receipts_age ON payment_receipts(created_at);
+  CREATE INDEX IF NOT EXISTS payments_age ON payments(created_at);
+  CREATE INDEX IF NOT EXISTS documents_age ON documents(created_at);
+  CREATE INDEX IF NOT EXISTS logbook_days_day ON logbook_days(day);
 `;
 
 /**
@@ -870,7 +886,15 @@ export class Store {
     return memoryTemplate.then((template) => Store.open(template ? { template } : {}));
   }
 
+  private isClosed = false;
+
+  /** True once `close` was called: the hourly housekeeping then stops quietly (`housekeeping.ts`). */
+  get closed(): boolean {
+    return this.isClosed;
+  }
+
   close(): Promise<void> {
+    this.isClosed = true;
     return this.db.close();
   }
 
@@ -1346,34 +1370,58 @@ export class Store {
   /**
    * Retention (review 2026-10-11): drops attempts and approvals a day after they expire, usage
    * periods no limit reads any more, and receipts older than 90 days or beyond the newest 200 per
-   * user (per table). Returns how many rows went, per table.
+   * user (per table). Returns how many rows went, per table. The large tables go in batches
+   * (`deleteInBatches`), each its own statement, so this is not one transaction: what a failed or
+   * capped run leaves goes in the next one.
    */
-  prune(now: number): Promise<Record<string, number>> {
+  async prune(now: number): Promise<Record<string, number>> {
     const DAY = 86_400_000;
     const dayCutoff = `day:${new Date(now - 62 * DAY).toISOString().slice(0, 10)}`;
     const monthCutoff = `month:${new Date(now - 400 * DAY).toISOString().slice(0, 7)}`;
     // `hour:` periods were written only by the account-link count before it moved to `day:`; none is read after its hour.
     const hourCutoff = `hour:${new Date(now - DAY).toISOString().slice(0, 13)}`;
-    return this.db.transaction(async (tx) => {
-      const run = async (sql: string, ...params: (string | number)[]) => (await tx.query(sql, params)).rowCount;
-      const receipts = async (table: "receipts" | "tool_receipts" | "payment_receipts") =>
-        (await run(`DELETE FROM ${table} WHERE created_at < $1`, now - 90 * DAY)) +
-        (await run(`DELETE FROM ${table} WHERE seq IN (
-               SELECT seq FROM (SELECT seq, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, seq DESC) AS rn FROM ${table}) ranked
-               WHERE rn > 200)`));
-      return {
-        attempts: await run("DELETE FROM attempts WHERE expires_at < $1", now - DAY),
-        approvals: await run("DELETE FROM approvals WHERE expires_at < $1", now - DAY),
-        usage:
-          (await run("DELETE FROM usage WHERE period LIKE 'day:%' AND period < $1", dayCutoff)) +
-          (await run("DELETE FROM usage WHERE period LIKE 'month:%' AND period < $1", monthCutoff)) +
-          (await run("DELETE FROM usage WHERE period LIKE 'hour:%' AND period < $1", hourCutoff)),
-        receipts: await receipts("receipts"),
-        toolReceipts: await receipts("tool_receipts"),
-        paymentReceipts: await receipts("payment_receipts"),
-        payments: await run("DELETE FROM payments WHERE created_at < $1", now - 90 * DAY),
-      };
-    });
+    const run = async (sql: string, ...params: (string | number)[]) => (await this.db.query(sql, params)).rowCount;
+    const usage = (prefix: string, cutoff: string) =>
+      this.deleteInBatches("usage", "counter, period", `period LIKE '${prefix}:%' AND period < $1`, [cutoff]);
+    const receipts = async (table: "receipts" | "tool_receipts" | "payment_receipts") => {
+      let n = await this.deleteInBatches(table, "operation_id", "created_at < $1", [now - 90 * DAY]);
+      // Beyond the newest 200 of one user: only users with more are read, one at a time.
+      const over = (await this.db.query<{ user_id: string }>(`SELECT user_id FROM ${table} GROUP BY user_id HAVING count(*) > 200`)).rows;
+      for (const { user_id } of over) {
+        n += await this.deleteInBatches(
+          table,
+          "operation_id",
+          `user_id = $1 AND operation_id NOT IN (SELECT operation_id FROM ${table} WHERE user_id = $1 ORDER BY created_at DESC, seq DESC LIMIT 200)`,
+          [user_id],
+        );
+      }
+      return n;
+    };
+    return {
+      attempts: await run("DELETE FROM attempts WHERE expires_at < $1", now - DAY),
+      approvals: await run("DELETE FROM approvals WHERE expires_at < $1", now - DAY),
+      usage: (await usage("day", dayCutoff)) + (await usage("month", monthCutoff)) + (await usage("hour", hourCutoff)),
+      receipts: await receipts("receipts"),
+      toolReceipts: await receipts("tool_receipts"),
+      paymentReceipts: await receipts("payment_receipts"),
+      payments: await this.deleteInBatches("payments", "payment_id", "created_at < $1", [now - 90 * DAY]),
+    };
+  }
+
+  /**
+   * Deletes the rows of `table` that `where` picks, `PRUNE_BATCH` at a time by `key` (the primary key's columns), each batch
+   * its own statement, until a batch comes back short or `PRUNE_MAX_BATCHES` ran. Returns how many went. `table`, `key`
+   * and `where` are fixed strings from this file, never input.
+   */
+  private async deleteInBatches(table: string, key: string, where: string, params: readonly unknown[]): Promise<number> {
+    let deleted = 0;
+    for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+      const n = (await this.db.query(`DELETE FROM ${table} WHERE (${key}) IN (SELECT ${key} FROM ${table} WHERE ${where} LIMIT ${PRUNE_BATCH})`, params))
+        .rowCount;
+      deleted += n;
+      if (n < PRUNE_BATCH) break;
+    }
+    return deleted;
   }
 
   // ------------------------------------------------------------ account erasure (ADR-674)
@@ -1649,9 +1697,9 @@ export class Store {
     }
   }
 
-  /** Documents older than `DOCUMENT_KEPT_DAYS` go. Separate from `prune` so its counts stay as they were. */
+  /** Documents older than `DOCUMENT_KEPT_DAYS` go, in batches. Separate from `prune` so its counts stay as they were. */
   async pruneDocuments(now: number): Promise<number> {
-    return (await this.db.query("DELETE FROM documents WHERE created_at < $1", [now - DOCUMENT_KEPT_DAYS * 86_400_000])).rowCount;
+    return this.deleteInBatches("documents", "id", "created_at < $1", [now - DOCUMENT_KEPT_DAYS * 86_400_000]);
   }
 
   // ------------------------------------------------------------ Logbook (ADR-602)
@@ -1707,9 +1755,9 @@ export class Store {
     return (await this.db.query("DELETE FROM logbook_days WHERE user_id = $1", [userId])).rowCount;
   }
 
-  /** Days older than `oldest` (a "YYYY-MM-DD") go, for every user. Separate from `prune` so its counts stay as they were. */
+  /** Days older than `oldest` (a "YYYY-MM-DD") go, for every user, in batches. Separate from `prune` so its counts stay as they were. */
   async pruneLogbook(oldest: string): Promise<number> {
-    return (await this.db.query("DELETE FROM logbook_days WHERE day < $1", [oldest])).rowCount;
+    return this.deleteInBatches("logbook_days", "user_id, day", "day < $1", [oldest]);
   }
 
   // ------------------------------------------------------------ Claude usage ledger (research item 1)
@@ -1768,9 +1816,9 @@ export class Store {
     }));
   }
 
-  /** Ledger rows older than `before` (ms) go; kept 400 days, like the monthly counters. */
+  /** Ledger rows older than `before` (ms) go, in batches; kept 400 days, like the monthly counters. */
   async pruneClaudeUsage(before: number): Promise<number> {
-    return (await this.db.query("DELETE FROM claude_usage WHERE created_at < $1", [before])).rowCount;
+    return this.deleteInBatches("claude_usage", "id", "created_at < $1", [before]);
   }
 
   // ------------------------------------------------------------ Owner panel (decision 2026-11-09-usage-counts-on-by-default)
