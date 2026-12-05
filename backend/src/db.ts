@@ -20,6 +20,12 @@ export interface Queryable {
   query<T = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<QueryResult<T>>;
 }
 
+/** One connection, held by `Database.withConnection` (the migration runner, `migrate.ts`). */
+export interface Connection extends Queryable {
+  /** Runs a script of any number of statements, without parameters (the simple query protocol). */
+  exec(sql: string): Promise<void>;
+}
+
 export interface Database extends Queryable {
   readonly kind: "postgres" | "pglite";
   /** PGlite only: a copy of the whole database as it is now, to start another one from (`DatabaseOptions.template`). */
@@ -32,6 +38,13 @@ export interface Database extends Queryable {
    * single writer gave.
    */
   transaction<T>(fn: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T>;
+  /**
+   * Runs `fn` on one connection held for the whole call, with the schema on the search path and no statement timeout
+   * of its own: `fn` sets what it needs and owns its transactions. Hosted Postgres closes that connection afterwards
+   * instead of returning it to the pool, so no setting, open transaction or session lock it took can outlive the call.
+   * PGlite has one connection only. For the migration runner; everything else uses `query` and `transaction`.
+   */
+  withConnection<T>(fn: (connection: Connection) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -150,6 +163,19 @@ async function openPostgres(url: string, caCert: string | undefined, log: (line:
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
       }
     },
+    async withConnection<T>(fn: (connection: Connection) => Promise<T>): Promise<T> {
+      const client = await pool.connect();
+      try {
+        await client.query(`SET search_path TO ${SCHEMA}`);
+        return await fn({
+          query: <R>(sql: string, params?: readonly unknown[]) => run<R>(client, sql, params),
+          exec: async (sql: string) => void (await client.query(sql)),
+        });
+      } finally {
+        // `true` closes the connection instead of handing it back to the pool.
+        client.release(true);
+      }
+    },
     async close() {
       await pool.end();
     },
@@ -180,6 +206,12 @@ async function openPglite(dataDir: string | undefined, template?: Blob): Promise
       return lite.transaction(async (inner) => {
         await inner.query(`SET TRANSACTION ISOLATION LEVEL ${ISOLATION_SQL[options?.isolation ?? "serializable"]}`);
         return fn({ query: <R>(sql: string, params?: readonly unknown[]) => run<R>(inner, sql, params) });
+      });
+    },
+    withConnection<T>(fn: (connection: Connection) => Promise<T>): Promise<T> {
+      return fn({
+        query: <R>(sql: string, params?: readonly unknown[]) => run<R>(lite, sql, params),
+        exec: async (sql: string) => void (await lite.exec(sql)),
       });
     },
     async dump() {

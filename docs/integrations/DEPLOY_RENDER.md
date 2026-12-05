@@ -188,7 +188,11 @@ switches, approvals or receipts. For testing it is the free Supabase project `do
 `sliondswemhneuzehpoq`, Frankfurt):
 
 * Schema `doddy_backend`, created by the migration `doddy_backend_schema`. The server creates its tables there at
-  startup. The public API roles (`anon`, `authenticated`) have no access and the schema is not exposed by the Data API.
+  startup, from the numbered files in `backend/migrations/` (decision `2026-12-05-backend-migrations`): each file runs
+  once and is recorded in `doddy_backend.schema_migrations`. The first start of that version over this database
+  applies `001_initial_schema.sql`, which is the schema every earlier start created, so it changes nothing and is only
+  recorded: the start log shows `{"event":"db_migrations_applied","applied":["001_initial_schema.sql"]}` once, and later
+  starts log nothing about it. A start that can't get a table lock within 10 s fails and the next one tries again. The public API roles (`anon`, `authenticated`) have no access and the schema is not exposed by the Data API.
   Since decision `2026-11-12-backend-schema-not-exposed` every start also turns on row level security (no policies,
   not forced) on each of its tables and takes back anything `anon` or `authenticated` hold on them
   (`SCHEMA_GUARDS` in `backend/src/store.ts`). This works because the role `doddy_backend` owns the tables (read on
