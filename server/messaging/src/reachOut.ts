@@ -198,3 +198,6 @@ async function settleWaits(c: Queryable, gate: Admission, m: ReachOutMessage, wh
   await settle(c, gate, "waits", m.now, why);
   return "waits";
 }
+
+/** The server's quiet hours as configured (QUIET_HOURS_*), for the daily brief's time and pass. */
+export const reachOutQuietHours = (): QuietHours => ({ ...limits.quietHours });

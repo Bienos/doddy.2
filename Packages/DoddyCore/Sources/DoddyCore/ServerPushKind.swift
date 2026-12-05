@@ -20,6 +20,12 @@ public enum ServerPushKind: String, Equatable, Sendable {
     /// A fare watch found a deal (owner, 1 Dec 2026): open Fare watches, which reads the deal and its Kiwi.com link from
     /// `GET /v1/fare-watches`. Which watch, route and price stay off the payload, and off the notification's text too.
     case fareWatch = "fare-watch"
+    /// The daily brief (`server/messaging/src/dailyBrief.ts`): open "Waiting for you", which lists what the server's gate
+    /// held back, per kind. The notification counts kinds only.
+    case brief = "brief"
+
+    /// Opens "Waiting for you" when tapped. The app's screens wire this; DoddyCore only says it.
+    public var opensBrief: Bool { self == .brief }
 
     /// Opens Messages when tapped (owner, 10 Nov 2026).
     public var opensMessages: Bool { self == .errandResult || self == .fileReady }

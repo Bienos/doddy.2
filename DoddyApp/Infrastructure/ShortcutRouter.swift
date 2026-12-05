@@ -334,6 +334,19 @@ final class ShortcutRouter {
         isPriceAlertsRequested = true
     }
 
+    /// The daily brief's push was tapped (server/messaging/src/dailyBrief.ts): Home opens "Waiting for you", which lists what
+    /// the server held back, per kind. Navigation only: it starts nothing and sends nothing. Asking for Home first brings
+    /// the app back to the Home tab (RootView handles `.home`); Home takes the request once (its `.onChange`).
+    var isBriefRequested = false
+
+    func briefOpened() {
+        guard mayGoAhead(.openNoteSheet, again: { [self] in briefOpened() }) else { return }
+        guard !isVoicePresented, drafts.shown == nil else { return }
+        isSetupPresented = false
+        screenRequest = .home
+        isBriefRequested = true
+    }
+
     /// A fare-watch push was tapped (owner, 1 Dec 2026): Home opens Fare watches, where the deal, its Kiwi.com price and
     /// link are read from the server (the notification names none of them). Navigation only: it starts nothing and sends
     /// nothing. Home takes it once (its `.onChange`).

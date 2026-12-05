@@ -34,6 +34,8 @@ import type { ReadChain } from "./deals/types.js";
 import { checkFareWatches, tidyFareWatches, type FareWatchContext } from "./fares/fareWatches.js";
 import { pruneVoiceVerdicts } from "./voiceVerdicts.js";
 import { pruneProactiveDecisions } from "./proactiveGate.js";
+import { runDueBriefs } from "./dailyBrief.js";
+import { reachOutQuietHours } from "./reachOut.js";
 
 import { log } from "./log.js";
 
@@ -91,7 +93,7 @@ export interface WorkerDeps {
  */
 export async function runWorkerLoop(db: Db, deps: WorkerDeps, shouldStop: () => boolean): Promise<void> {
   const loops = [dispatchLoop(db, deps, shouldStop), digestLoop(db, deps.news, shouldStop), deletionLoop(db, deps, shouldStop),
-    callLoop(db, deps, shouldStop)];
+    callLoop(db, deps, shouldStop), briefLoop(db, deps, shouldStop)];
   if (deps.taskCalls) loops.push(taskCallLoop(deps.taskCalls, shouldStop));
   else if (deps.phoneAgentVoice) loops.push(conversationDeletionLoop(db, deps.phoneAgentVoice, shouldStop));
   if (deps.phoneAgentVoice && deps.phoneAgentId) loops.push(phoneAgentSweepLoop(db, deps.phoneAgentVoice, deps.phoneAgentId, shouldStop));
@@ -300,6 +302,19 @@ async function phoneAgentSweepLoop(db: Db, voice: TaskVoice, agentId: string, sh
       log("phone agent sweep failed", { error: (err as Error).message });
     }
     await pause(3 * 3600_000, shouldStop);
+  }
+}
+
+/** The daily brief (src/dailyBrief.ts): once a minute, the briefs that are due. Logs counts only. */
+async function briefLoop(db: Db, deps: { push?: PushSender; cipher?: TextCipher }, shouldStop: () => boolean) {
+  while (!shouldStop()) {
+    try {
+      const counts = await runDueBriefs({ db, push: deps.push, cipher: deps.cipher, now: () => new Date(), quietHours: reachOutQuietHours(), log });
+      if (counts.sent || counts.failed) log("daily brief pass", counts);
+    } catch (err) {
+      log("daily brief pass failed", { error: (err as Error).message });
+    }
+    await pause(60_000, shouldStop);
   }
 }
 
