@@ -55,8 +55,12 @@ describe("errands against real Postgres", { skip: dbSkip }, () => {
 
   async function world(opts: { settings?: Partial<ErrandSettings>; researcher?: FakeResearcher | null; cipher?: null } = {}) {
     const researcher = opts.researcher === null ? undefined : opts.researcher ?? new FakeResearcher();
-    // A little in the past, so queued pushes are already due for the dispatcher (which uses the DB clock).
-    const clock = { now: new Date(Date.now() - 3600_000) };
+    // In the past, so queued pushes are already due for the dispatcher (which uses the DB clock), and at 10:00 UTC
+    // two days ago, so no test (the longest moves the clock a little over a day) lands in Warsaw's quiet hours (21:00 to
+    // 08:00, #592), where an unasked push waits for the morning and the test would fail only in the evening.
+    const start = new Date(Date.now() - 2 * 86_400_000);
+    start.setUTCHours(10, 0, 0, 0);
+    const clock = { now: start };
     const logs: { msg: string; extra?: object }[] = [];
     const base = await testApp(db, {
       ...(opts.cipher === null ? { cipher: undefined } : {}),
