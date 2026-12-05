@@ -272,14 +272,19 @@ export async function gatherItems(
 /** A digest more than this late is not sent: the server slept through its time (free plan). */
 export const DIGEST_MAX_LATE_MS = 2 * 3_600_000;
 
+/** How many accounts one scheduler pass claims. */
+export const DIGEST_BATCH = 5;
+
 /**
  * Scheduler pass: claims accounts whose digest time has come, moves their next run to tomorrow
  * first (so a crash can't cause a repeat), then builds each digest. One that is more than two hours
- * late is skipped, not sent at a random hour: tomorrow's comes at its usual time.
+ * late is skipped, not sent at a random hour: tomorrow's comes at its usual time. Returns how many
+ * accounts it claimed (built or skipped): a full batch means more may be due right away.
  */
-export async function runDueDigests(db: Db, news: NewsDeps, batch = 5, now = new Date()): Promise<number> {
+export async function runDueDigests(db: Db, news: NewsDeps, batch = DIGEST_BATCH, now = new Date()): Promise<number> {
   const client = await db.connect();
   const due: string[] = [];
+  let claimed = 0;
   try {
     await client.query("BEGIN");
     const { rows } = await client.query<{ account_id: string; send_time: string; timezone: string; next_run_at: Date }>(
@@ -290,6 +295,7 @@ export async function runDueDigests(db: Db, news: NewsDeps, batch = 5, now = new
         [r.account_id, nextRunAt(now, r.send_time, r.timezone)]);
     }
     await client.query("COMMIT");
+    claimed = rows.length;
     for (const r of rows) {
       const lateMs = now.getTime() - r.next_run_at.getTime();
       if (lateMs > DIGEST_MAX_LATE_MS) log("news digest skipped, too late", { accountId: r.account_id, lateMinutes: Math.round(lateMs / 60_000) });
@@ -308,9 +314,15 @@ export async function runDueDigests(db: Db, news: NewsDeps, batch = 5, now = new
     for (const accountId of due) await buildDigest(db, news, accountId, "scheduled", now, reader);
     log("news digests built", { digests: due.length, ms: Date.now() - started, ...reader.stats });
   }
-  // Housekeeping: interrupted builds, old dedupe rows, old digests.
+  // Builds a crashed worker left behind are marked failed within minutes (served by the news_digests_building index).
+  // Old dedupe rows and old digests are deleted by the worker's hourly tidy (pruneNews).
   await db.query("UPDATE news_digests SET status = 'failed', error_code = 'interrupted' WHERE status = 'building' AND created_at < now() - interval '15 minutes'");
-  await db.query("DELETE FROM news_sent WHERE sent_at < now() - interval '14 days'");
-  await db.query("DELETE FROM news_digests WHERE created_at < now() - interval '30 days'");
-  return due.length;
+  return claimed;
+}
+
+/** Deletes stories sent more than 14 days ago (the dedupe rows) and digests older than 30 days. Run hourly by the worker. */
+export async function pruneNews(db: Pick<Db, "query">): Promise<number> {
+  const sent = await db.query("DELETE FROM news_sent WHERE sent_at < now() - interval '14 days'");
+  const digests = await db.query("DELETE FROM news_digests WHERE created_at < now() - interval '30 days'");
+  return (sent.rowCount ?? 0) + (digests.rowCount ?? 0);
 }

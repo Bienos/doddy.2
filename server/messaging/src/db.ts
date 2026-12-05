@@ -9,8 +9,25 @@ export type Db = pg.Pool;
  * startup silently until the OS gives up (about 2 minutes on Render). */
 export const CONNECT_TIMEOUT_MS = 10_000;
 
-export function createPool(databaseUrl: string, connectTimeoutMs = CONNECT_TIMEOUT_MS): Db {
-  return new pg.Pool({ connectionString: databaseUrl, max: 10, connectionTimeoutMillis: connectTimeoutMs });
+/** The longest one statement may run before the database cancels it. Nothing the server or worker asks should take
+ * close to this; without it a runaway query holds a connection (there are 10) and its locks indefinitely. */
+export const STATEMENT_TIMEOUT_MS = 15_000;
+
+/** How long a connection may sit inside a transaction without sending anything before the database ends that session,
+ * so a transaction left open by a stuck await doesn't hold its row locks for ever. */
+export const IDLE_IN_TRANSACTION_TIMEOUT_MS = 30_000;
+
+/** Statement and idle-in-transaction limits, in milliseconds; 0 turns a limit off (scripts that rewrite whole tables). */
+export interface PoolTimeouts { statementMs: number; idleInTransactionMs: number }
+
+export function createPool(
+  databaseUrl: string, connectTimeoutMs = CONNECT_TIMEOUT_MS,
+  timeouts: PoolTimeouts = { statementMs: STATEMENT_TIMEOUT_MS, idleInTransactionMs: IDLE_IN_TRANSACTION_TIMEOUT_MS },
+): Db {
+  return new pg.Pool({
+    connectionString: databaseUrl, max: 10, connectionTimeoutMillis: connectTimeoutMs,
+    statement_timeout: timeouts.statementMs, idle_in_transaction_session_timeout: timeouts.idleInTransactionMs,
+  });
 }
 
 /** First contact with the database at startup: applies migrations, or logs one line naming the
@@ -61,6 +78,10 @@ export async function migrate(db: Db): Promise<string[]> {
   for (const name of files) {
     const sql = await readFile(path.join(migrationsDir, name), "utf8");
     const ran = await inTransaction(db, async (c) => {
+      // A migration (an index on a big table) or the wait for another process's may take longer than the pool's
+      // limits allow, so they are off for this transaction only.
+      await c.query("SET LOCAL statement_timeout = 0");
+      await c.query("SET LOCAL idle_in_transaction_session_timeout = 0");
       // Serialises concurrent deploys (web + worker starting together).
       await c.query("SELECT pg_advisory_xact_lock(4242001)");
       const done = await c.query("SELECT 1 FROM schema_migrations WHERE name = $1", [name]);

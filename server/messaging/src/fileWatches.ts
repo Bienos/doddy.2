@@ -117,7 +117,7 @@ async function askStatus(ctx: FileWatchContext, link: string): Promise<Status> {
 
 interface WatchRow { id: string; account_id: string; link_ciphertext: Buffer; language: string; expires_at: Date }
 
-/** One pass: asks about the files that are due, pushes for the ones that finished, drops the old and the gone. */
+/** One pass: asks about the files that are due, pushes for the ones that finished, drops the gone (the old: pruneFileWatches). */
 export async function runFileWatchPass(ctx: FileWatchContext): Promise<Record<string, number>> {
   const now = ctx.now();
   const counts: Record<string, number> = {};
@@ -151,10 +151,14 @@ export async function runFileWatchPass(ctx: FileWatchContext): Promise<Record<st
       counts.dropped = (counts.dropped ?? 0) + 1;
     }
   }
-  const tidied = await ctx.db.query(
-    "DELETE FROM file_watches WHERE state <> 'watching' AND finished_at < $1", [new Date(now.getTime() - KEEP_FINISHED_MS)]);
-  if (tidied.rowCount) counts.tidied = tidied.rowCount;
   return counts;
+}
+
+/** Deletes watches that finished more than a day ago. Run hourly by the worker, with file watches on or off. */
+export async function pruneFileWatches(db: Pick<Db, "query">, now = new Date()): Promise<number> {
+  const r = await db.query(
+    "DELETE FROM file_watches WHERE state <> 'watching' AND finished_at < $1", [new Date(now.getTime() - KEEP_FINISHED_MS)]);
+  return r.rowCount ?? 0;
 }
 
 async function finish(db: Db, id: string, state: "notified" | "gone", now: Date) {

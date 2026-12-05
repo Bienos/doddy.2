@@ -60,7 +60,8 @@ export async function run(argv, io = {}) {
     stderr("MEMORY_ENCRYPTION_KEY is not set: there is nothing to encrypt with.");
     return 2;
   }
-  const db = createPool(config.databaseUrl);
+  // No statement limit: counting and rewriting a whole table may take longer than the server's 15 seconds.
+  const db = createPool(config.databaseUrl, undefined, { statementMs: 0, idleInTransactionMs: 0 });
   try {
     stdout(`current key version ${cipher.keyVersion}; keys for versions ${cipher.versions.join(", ")}`);
     if (opts.dryRun) {

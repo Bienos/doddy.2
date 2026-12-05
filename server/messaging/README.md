@@ -125,6 +125,7 @@ Accounts are free, so the server caps what any one address, account or number ca
 - **Default per route:** a signed-in route without a limit of its own allows 3,600 requests an hour per device (one a second on average; the busiest polling, a live call's view once a second, has its own 3,000). Routes keep the limits listed in their sections.
 - **ElevenLabs post-call webhook:** 120 a minute per address (ElevenLabs sends one per finished conversation). The `ElevenLabs-Signature` header must be well formed and inside the time window before the body is read; the HMAC is then checked on the raw bytes before any JSON parsing.
 - **Timeouts:** a request must arrive, headers and body, within 120 s (`requestTimeout`; Node checks every 30 s, so a slow one ends between 120 and 150 s). An 8 MB snapshot needs about 0.55 Mbit/s for that; webhooks arrive in well under a second. Headers alone: Node's 60 s. There is no idle-socket limit (`connectionTimeout` 0), because handlers may wait on Claude for up to 45 s; idle keep-alive sockets close after 72 s.
+- **Database:** the server's and the worker's connections (`createPool`, `src/db.ts`) cancel a statement after 15 s (`statement_timeout`) and end a session left idle inside a transaction for 30 s (`idle_in_transaction_session_timeout`). Migrations lift both for their own transactions; `scripts/reencrypt.mjs` runs without them.
 
 ## Phone calls (S2, through this server since ADR-750)
 - **Route:** every call to Doddy's Twilio number reaches this server first (`src/routes/twilioVoice.ts`).
