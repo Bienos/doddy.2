@@ -57,6 +57,12 @@ export type ReasonCode = keyof typeof REASONS;
 export const PUSH_AT = 60;
 /** Below this an item is never told, not even in the brief (only feedback can bring a score this low). */
 export const SILENT_BELOW = 20;
+/**
+ * "Less like this" on a kind lowers its score by this much for that person, and the kind never interrupts again until
+ * "Show these again": a lowered item is held for the brief, or never told when the score falls under SILENT_BELOW.
+ * Feedback only ever lowers (DOD-10): nothing the person says here can make Doddy tell more than the default.
+ */
+export const LESS_LIKE_THIS_PENALTY = 40;
 /** Routine items that may interrupt per account per UTC day, by default (PROACTIVE_PUSHES_DAILY_PER_ACCOUNT). */
 export const DEFAULT_ROUTINE_PUSHES_PER_DAY = 2;
 /** Decisions are kept this long for the owner's aggregates. */
@@ -68,7 +74,17 @@ export interface Candidate {
   reason: ReasonCode;
   urgency: Urgency;
   score: number;
+  /** The person asked for less of this kind; `score` is already lowered (set by `admit`). */
+  lessLikeThis?: boolean;
 }
+
+/**
+ * Whether "Less like this" applies to a reason: only to things Doddy tells on his own initiative (routine). A result the
+ * person asked for and is waiting for (a task, a call, a file, a Studio item, the radar's daily summary they chose) is
+ * not something to have less of; the app offers no button for it and the server refuses it.
+ */
+export const adjustable = (reason: string): reason is ReasonCode =>
+  Object.hasOwn(REASONS, reason) && REASONS[reason as ReasonCode].urgency === "routine";
 
 /** The candidate for an item, from fixed rules. `deadline`: the caller knows the item is worth nothing tomorrow. */
 export function candidate(accountId: string, reason: ReasonCode, opts: { deadline?: boolean } = {}): Candidate {
@@ -79,11 +95,13 @@ export function candidate(accountId: string, reason: ReasonCode, opts: { deadlin
 
 /** The gate's answer before anything is sent. `rule` says which rule decided; logged, and the app explains it. */
 export type GateDecision = "now" | "brief" | "silent";
-export type GateRule = "awaited" | "deadline" | "high_value" | "over_budget" | "routine" | "low_value";
+export type GateRule = "awaited" | "deadline" | "high_value" | "over_budget" | "routine" | "low_value" | "less_like_this";
 
 /** Pure: what the gate decides for a candidate, given whether the day's routine budget still has room. */
 export function decide(c: Candidate, budgetLeft: boolean): { decision: GateDecision; rule: GateRule } {
   if (c.urgency === "awaited") return { decision: "now", rule: "awaited" };
+  // The person asked for less of this kind: it never interrupts, not even with a deadline.
+  if (c.lessLikeThis) return c.score < SILENT_BELOW ? { decision: "silent", rule: "less_like_this" } : { decision: "brief", rule: "less_like_this" };
   if (c.urgency === "deadline") return { decision: "now", rule: "deadline" };
   if (c.score < SILENT_BELOW) return { decision: "silent", rule: "low_value" };
   if (c.score < PUSH_AT) return { decision: "brief", rule: "routine" };
@@ -117,7 +135,8 @@ export interface Admission {
  * Decides for a candidate. A routine item that may interrupt takes one slot of the day's budget here, atomically (two
  * workers can't both take the last one). Nothing is logged until `settle`.
  */
-export async function admit(c: Queryable, cand: Candidate): Promise<Admission> {
+export async function admit(c: Queryable, given: Candidate): Promise<Admission> {
+  const cand = await withFeedback(c, given);
   const pre = decide(cand, true);
   if (pre.decision !== "now" || pre.rule !== "high_value") return { candidate: cand, ...pre, budgetTaken: false };
   const took = await takeCounter(c, "reach_out_text_account", budgetKey(cand.accountId), routineBudget());
@@ -146,11 +165,56 @@ export async function logDecision(c: Queryable, cand: Candidate, outcome: Outcom
     [cand.accountId, cand.source, cand.reason, cand.urgency, cand.score, outcome, rule, now]);
 }
 
-/** Deletes decisions past DECISION_KEEP_DAYS. Run by the hourly tidy. */
+/** Deletes decisions and signals past DECISION_KEEP_DAYS. Run by the hourly tidy. */
 export async function pruneProactiveDecisions(db: Pick<pg.Pool, "query">, now = new Date()): Promise<number> {
-  const { rowCount } = await db.query("DELETE FROM proactive_decisions WHERE created_at < $1",
-    [new Date(now.getTime() - DECISION_KEEP_DAYS * 86_400_000)]);
-  return rowCount ?? 0;
+  const before = new Date(now.getTime() - DECISION_KEEP_DAYS * 86_400_000);
+  const { rowCount } = await db.query("DELETE FROM proactive_decisions WHERE created_at < $1", [before]);
+  const { rowCount: signals } = await db.query("DELETE FROM proactive_signals WHERE created_at < $1", [before]);
+  return (rowCount ?? 0) + (signals ?? 0);
+}
+
+// ---------- "Less like this" (migration 050) ----------
+
+/** The candidate with the person's feedback applied: a kind they asked for less of has its score lowered. */
+async function withFeedback(c: Queryable, cand: Candidate): Promise<Candidate> {
+  if (!adjustable(cand.reason)) return cand;
+  const { rowCount } = await c.query(
+    "SELECT 1 FROM proactive_feedback WHERE account_id = $1 AND reason = $2", [cand.accountId, cand.reason]);
+  if (!rowCount) return cand;
+  return { ...cand, score: Math.max(0, cand.score - LESS_LIKE_THIS_PENALTY), lessLikeThis: true };
+}
+
+/** The reason codes the person asked for less of, oldest first. */
+export async function lessLikeThisList(c: Queryable, accountId: string): Promise<ReasonCode[]> {
+  const { rows } = await c.query<{ reason: string }>(
+    "SELECT reason FROM proactive_feedback WHERE account_id = $1 ORDER BY created_at, reason", [accountId]);
+  return rows.map((r) => r.reason).filter(adjustable);
+}
+
+/** "Less like this" on (true) or off (false) for one kind; logged as a signal when it changed. */
+export async function setLessLikeThis(c: Queryable, accountId: string, reason: ReasonCode, on: boolean, now = new Date()): Promise<void> {
+  const { rowCount } = on
+    ? await c.query(
+      `INSERT INTO proactive_feedback (account_id, reason, created_at) VALUES ($1, $2, $3)
+       ON CONFLICT (account_id, reason) DO NOTHING`, [accountId, reason, now])
+    : await c.query("DELETE FROM proactive_feedback WHERE account_id = $1 AND reason = $2", [accountId, reason]);
+  if (rowCount) await logSignal(c, accountId, on ? "less_like_this" : "show_again", reason, now);
+}
+
+/** "Show these again": every kind back to its default. Returns how many kinds were lowered. */
+export async function showAllAgain(c: Queryable, accountId: string, now = new Date()): Promise<number> {
+  const { rows } = await c.query<{ reason: string }>(
+    "DELETE FROM proactive_feedback WHERE account_id = $1 RETURNING reason", [accountId]);
+  for (const r of rows) await logSignal(c, accountId, "show_again", r.reason, now);
+  return rows.length;
+}
+
+export type ProactiveSignal = "less_like_this" | "show_again" | "notifications_off" | "notifications_on";
+
+/** A count for the owner's digest: a fixed code, the kind when there is one, and the time. */
+export async function logSignal(c: Queryable, accountId: string, signal: ProactiveSignal, reason: string | null, now = new Date()): Promise<void> {
+  await c.query("INSERT INTO proactive_signals (account_id, signal, reason, created_at) VALUES ($1, $2, $3, $4)",
+    [accountId, signal, reason, now]);
 }
 
 // ---------- the owner's aggregates ----------
@@ -170,6 +234,9 @@ export interface ProactiveDigest {
   /** Counts per source and decision, and per rule, for every decision in the window. */
   bySource: Record<string, Record<string, number>>;
   byRule: Record<string, number>;
+  /** What people said back: "less like this" (and per kind), "show these again", the notifications switch off and on. */
+  signals: { lessLikeThis: number; showAgain: number; notificationsOff: number; notificationsOn: number };
+  lessLikeThisByReason: Record<string, number>;
 }
 
 /** Counts only: no account, no message, nothing per person. */
@@ -190,6 +257,12 @@ export async function proactiveDigest(db: Pick<pg.Pool, "query">, opts: { days?:
     byRule[r.rule] = (byRule[r.rule] ?? 0) + r.n;
     total[r.decision] = (total[r.decision] ?? 0) + r.n;
   }
+  const { rows: sig } = await db.query<{ signal: string; reason: string | null; n: number }>(
+    `SELECT signal, reason, count(*)::int AS n FROM proactive_signals WHERE created_at >= $1 AND created_at <= $2
+     GROUP BY signal, reason`, [from, now]);
+  const signalTotal = (s: string) => sig.filter((r) => r.signal === s).reduce((n, r) => n + r.n, 0);
+  const lessLikeThisByReason: Record<string, number> = {};
+  for (const r of sig) if (r.signal === "less_like_this" && r.reason) lessLikeThisByReason[r.reason] = r.n;
   const activeAccounts = a?.n ?? 0;
   const pushes = total.push ?? 0;
   return {
@@ -198,6 +271,11 @@ export async function proactiveDigest(db: Pick<pg.Pool, "query">, opts: { days?:
     texts: total.text ?? 0,
     held: { brief: total.brief ?? 0, silent: total.silent ?? 0, waits: total.waits ?? 0 },
     bySource, byRule,
+    signals: {
+      lessLikeThis: signalTotal("less_like_this"), showAgain: signalTotal("show_again"),
+      notificationsOff: signalTotal("notifications_off"), notificationsOn: signalTotal("notifications_on"),
+    },
+    lessLikeThisByReason,
   };
 }
 
@@ -218,6 +296,13 @@ export function proactiveDigestMarkdown(d: ProactiveDigest): string {
     "| Rule | Decisions |",
     "|---|---|",
     ...Object.entries(d.byRule).sort(([, x], [, y]) => y - x).map(([r, n]) => `| ${r} | ${n} |`),
+    "",
+    `- "Less like this": ${d.signals.lessLikeThis}; "Show these again": ${d.signals.showAgain}`,
+    `- Notifications from Doddy switched off: ${d.signals.notificationsOff} (on again: ${d.signals.notificationsOn})`,
+    "",
+    "| Less like this, per kind | Times |",
+    "|---|---|",
+    ...Object.entries(d.lessLikeThisByReason).sort(([, x], [, y]) => y - x).map(([r, n]) => `| ${r} | ${n} |`),
     "",
   ];
   return lines.join("\n");

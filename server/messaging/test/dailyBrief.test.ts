@@ -126,10 +126,10 @@ describe("the daily brief against real Postgres", { skip: dbSkip }, () => {
   test("the route: on at 08:30 by default, a new time and language, refused inside quiet hours, strict body", async () => {
     const u = await user();
     const get = async () => (await app.inject({ method: "GET", url: "/v1/brief", headers: u.h })).json();
-    assert.deepEqual(await get(), { enabled: true, time: "08:30", language: "pl", waiting: [] });
+    assert.deepEqual(await get(), { enabled: true, time: "08:30", language: "pl", waiting: [], lessLikeThis: [] });
     const put = (payload: object) => app.inject({ method: "PUT", url: "/v1/brief", headers: u.h, payload });
     assert.equal((await put({ time: "19:15", language: "en" })).statusCode, 200);
-    assert.deepEqual(await get(), { enabled: true, time: "19:15", language: "en", waiting: [] });
+    assert.deepEqual(await get(), { enabled: true, time: "19:15", language: "en", waiting: [], lessLikeThis: [] });
     const quiet = await put({ time: "22:00" });
     assert.deepEqual([quiet.statusCode, quiet.json()], [400, { error: "brief_in_quiet_hours" }]);
     assert.equal((await put({ time: "25:00" })).statusCode, 400);

@@ -292,6 +292,8 @@ contact_policy:
   proactive_push_score_at_least: 60
   proactive_silent_below_score: 20
   proactive_decisions_kept_days: 30
+  # "Less like this" lowers that kind for that person by this much and never lets it interrupt; it only ever lowers.
+  proactive_less_like_this_penalty: 40
   quiet_hours_default:
     start: "21:00"
     end: "08:00"
