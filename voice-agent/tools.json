@@ -3078,6 +3078,27 @@
         "timeout_secs": 90,
         "elevenlabs_tool_id": "tool_9601m8ed765be9avjn4cpb0d31j4"
       }
+    },
+    {
+      "type": "function",
+      "name": "get_poland_info",
+      "description": "Official Polish public data, read just now: IMGW's latest station reading (weather), IMGW's weather warnings for the city's county (warnings), GIOŚ's air-quality index from one station (air: smog, 'jak powietrze'), or NBP's average EUR, USD and GBP rates (rates). Only Warszawa, Kraków, Gdańsk, Wrocław and Poznań; pass the city the user named, or the one where_am_i gave; for another city or a forecast use web_search or get_weather. Runs at once: don't ask first. Say the source and the time the result gives, in a sentence or two; a reading is not a forecast, one station is not the whole city, and NBP's rates are not a bank's. If it says the source returned nothing, say so and never guess.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": ["weather", "warnings", "air", "rates"],
+            "description": "weather = the station's reading now; warnings = IMGW warnings for the city; air = GIOŚ air-quality index; rates = NBP's EUR, USD and GBP rates."
+          },
+          "city": {
+            "type": "string",
+            "description": "For weather, warnings and air: Warszawa, Kraków, Gdańsk, Wrocław or Poznań, as the user said it. Leave out for rates. Never guess one."
+          }
+        },
+        "required": ["topic"]
+      },
+      "x_doddy": {"runs_on": "phone", "confirm_on_screen": false, "ask": "runs_now", "speak_before": "auto", "while_running": "finish", "timeout_secs": 60, "elevenlabs_tool_id": "not_synced"}
     }
   ]
 }

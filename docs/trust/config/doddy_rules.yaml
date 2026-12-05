@@ -64,7 +64,10 @@ action_policy:
     # Addition (2026-11-14; decision docs/decisions/2026-11-14-plan-evening-tool.md): plan_evening, an evening out in one
     # look-up. One run of find_places's search (only what to look for and the area leave Doddy's server), its switch and the
     # web search daily limit; at most three places, each with only what its listing gives; books, calls and pays nothing.
-    public_lookups_run_at_once: [calculate, convert_units, convert_currency, web_search, news_search, find_places, research_now, plan_trip, plan_evening, geocode_place, get_weather, wikipedia_search, wikipedia_summary]
+    # Addition (2026-12-05; decision docs/decisions/2026-12-05-poland-pack-by-voice.md): get_poland_info, Poland Pack by
+    # voice. The iPhone reads IMGW's, GIOŚ's or NBP's public data for a city the user named (never from GPS); nothing
+    # of the user's is read, nothing changes, and the answer names the source and its time.
+    public_lookups_run_at_once: [calculate, convert_units, convert_currency, get_poland_info, web_search, news_search, find_places, research_now, plan_trip, plan_evening, geocode_place, get_weather, wikipedia_search, wikipedia_summary]
     # Exception (owner, 2026-11-09; decision docs/decisions/2026-11-09-restaurant-calls-one-tap.md): a text to the
     # user's own verified number (text_me) goes at once, without a card, only while Texts from Doddy (consent sms-v1)
     # is on. Texts to anyone else are not possible (contact_policy.text_recipients). The same text is not sent twice

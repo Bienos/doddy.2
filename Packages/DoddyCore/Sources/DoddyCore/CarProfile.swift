@@ -36,7 +36,7 @@ public enum CarProfile {
             // A fare watch is made or stopped by voice alone (owner, 1 Dec 2026): nothing shows on the screen, nothing is
             // booked, and the answer is spoken.
             return .run
-        case .checkErrands, .findDeals:
+        case .checkErrands, .findDeals, .polandInfo:
             // Reading what a task found, and this week's leaflets (SHOPPING.md), change nothing: the
             // ask is answered by voice like any other look-up.
             return .run

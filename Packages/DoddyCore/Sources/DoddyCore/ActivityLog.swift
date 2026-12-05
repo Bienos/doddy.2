@@ -409,6 +409,11 @@ public struct ActivityRequest: Equatable, Sendable {
         case .convertCurrency(let request):
             // Only that the rates file was fetched; the amount stays in the conversation (ADR-300).
             return ActivityRequest(app: .exchangeRates, title: "Converted currency", detail: "\(CurrencyConversion.code(request.from)) → \(CurrencyConversion.code(request.to))", isLookup: true)
+        case .polandInfo(let request):
+            // The source and the city the person named; nothing the source returned is kept in the log.
+            return ActivityRequest(
+                app: .web, title: "Checked Polish public data",
+                detail: request.label + (request.city.map { " · " + $0.name } ?? ""), logDetail: request.label, isLookup: true)
         case .noteCapabilityGap:
             // A category Doddy notes for itself (ADR-440); no app is used and nothing changes.
             return nil

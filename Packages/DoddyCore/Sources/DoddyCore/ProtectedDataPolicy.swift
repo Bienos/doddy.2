@@ -15,6 +15,7 @@ public enum ProtectedDataPolicy {
     /// stopwatch, focus timer, wind-down and translator on this iPhone, which can always be stopped.
     public static let openTools: Set<String> = [
         VoiceToolName.calculate, VoiceToolName.convertUnits, VoiceToolName.convertCurrency, VoiceToolName.lostWallet,
+        VoiceToolName.getPolandInfo,
         VoiceToolName.setTimer,
         VoiceToolName.startStopwatch, VoiceToolName.stopStopwatch, VoiceToolName.checkStopwatch, VoiceToolName.pauseResume,
         VoiceToolName.startFocus, VoiceToolName.stopFocus, VoiceToolName.checkFocus,

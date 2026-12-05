@@ -123,7 +123,7 @@ public enum AskFirst {
     /// `plan_trip` (14 Nov 2026) is the trip screen's planner by voice: the words go to Doddy's server and Anthropic to
     /// become a trip, then only places, dates, people and bags go to Kiwi.com. It books and pays nothing.
     public static let publicLookups: Set<String> = Set([
-        VoiceToolName.calculate, VoiceToolName.convertUnits, VoiceToolName.convertCurrency,
+        VoiceToolName.calculate, VoiceToolName.convertUnits, VoiceToolName.convertCurrency, VoiceToolName.getPolandInfo,
         CloudToolName.webSearch, "news_search", "find_places", CloudToolName.researchNow, CloudToolName.planTrip, CloudToolName.planEvening,
     ]).union(ToolCatalog.webLookups)
 
@@ -244,6 +244,9 @@ public enum AskFirst {
             // iOS's own location question (While Using the App), asked the first time, as Calendar's is for read_calendar.
             return .runsNow
         case .calculate, .convertUnits, .convertCurrency:
+            return .runsNow
+        case .polandInfo:
+            // Official public data (IMGW, GIOŚ, NBP) for the city the person named: reads nothing of theirs, changes nothing.
             return .runsNow
         // Doddy's own timers, lists and follows: started, ticked or added at once; each is undone in one step.
         case .startStopwatch, .stopStopwatch, .startFocus, .stopFocus, .startWindDown, .stopWindDown, .pauseResume,
