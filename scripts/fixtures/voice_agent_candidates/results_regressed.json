@@ -1,0 +1,9 @@
+{"test_runs": [
+  {"test_id": "test_4401m8qbz614ea4vzpy7x3r0zkzp", "status": "passed"},
+  {"test_id": "test_4401m8qbz614ea4vzpy7x3r0zkzp", "status": "failed"},
+  {"test_id": "test_0201m8qbz6mhejbvsvp1akcy2cm7", "status": "passed"},
+  {"test_id": "test_0201m8qbz6mhejbvsvp1akcy2cm7", "status": "running"},
+  {"test_name": "Doddy main [live] · fixture-new-case: Przypomnij w piątek", "status": "passed"},
+  {"test_name": "Doddy main [live] · fixture-new-case: Przypomnij w piątek", "status": "passed"}
+],
+ "criteria": {"doddy_correction_applied": {"success": 4, "failure": 0, "unknown": 0}}}
