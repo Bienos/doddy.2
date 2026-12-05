@@ -104,12 +104,18 @@ struct MorningCheckInSettingsSection: View {
                 Toggle("Weekdays only", isOn: $settings.weekdaysOnly)
             }
             if let outcome { Text(message(outcome)).font(.footnote).foregroundStyle(outcome == .failed || outcome == .needsPermission ? Theme.error : Theme.secondaryText) }
-            Text("A notification at this time says only \"A quick look at your day?\". Tap it to see today's Doddy reminders and lists on this iPhone, then talk it through if you like.")
+            Text("A notification at this time says how many Doddy reminders and lists wait today, never what they say. Tap it to see them on this iPhone, then talk it through if you like.")
                 .font(.footnote).foregroundStyle(Theme.secondaryText)
             Button("Open the check-in now") { ShortcutRouter.shared.morningCheckInOpened() }
                 .accessibilityIdentifier("settings.checkinOpen")
         }
         .onChange(of: settings) { apply() }
+        // On by default (decision 2026-12-05-morning-check-in-on-with-counts): show whether it can ring, without asking iOS.
+        .task {
+            guard settings.isOn, outcome == nil else { return }
+            let result = await MorningCheckInScheduler.apply(settings, askPermission: false)
+            if outcome == nil { outcome = result }
+        }
     }
 
     private func apply() {

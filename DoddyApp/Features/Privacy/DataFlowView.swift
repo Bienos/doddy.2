@@ -25,7 +25,7 @@ extension DataFlowState {
             messagingServerSet: ServerConfig.baseURL(defaults: defaults) != nil,
             pushOn: flag(PreferenceKey.pushUpdatesOn, default: false),
             memoryCopyOn: flag(PreferenceKey.memoryCopyOn, default: false),
-            morningCheckInOn: defaults.bool(forKey: MorningCheckInSettings.isOnKey),
+            morningCheckInOn: MorningCheckInSettings.stored(defaults).isOn,
             siriReadsNotes: flag(PreferenceKey.siriReadsNotes, default: true),
             sharedLists: SharedListsController.shared.links.count,
             learnedSharedWithVoice: defaults.bool(forKey: PreferenceKey.shareLearnedWithVoice),

@@ -1917,130 +1917,22 @@
         }
       }
     },
-    "A notification at this time says only \"A quick look at your day?\". Tap it to see today's Doddy reminders and lists on this iPhone, then talk it through if you like.": {
+    "A notification at this time says how many Doddy reminders and lists wait today, never what they say. Tap it to see them on this iPhone, then talk it through if you like.": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Eine Mitteilung um diese Zeit sagt nur „Ein kurzer Blick auf deinen Tag?“. Tippe darauf, um die heutigen Doddy-Erinnerungen und Listen auf diesem iPad zu sehen, und sprich sie dann durch, wenn du magst."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Eine Mitteilung um diese Zeit sagt nur „Ein kurzer Blick auf deinen Tag?“. Tippe darauf, um die heutigen Doddy-Erinnerungen und Listen auf diesem iPhone zu sehen, und sprich sie dann durch, wenn du magst."
-                }
-              }
-            }
-          }
-        },
         "en": {
           "variations": {
             "device": {
               "ipad": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "A notification at this time says only \"A quick look at your day?\". Tap it to see today's Doddy reminders and lists on this iPad, then talk it through if you like."
+                  "value": "A notification at this time says how many Doddy reminders and lists wait today, never what they say. Tap it to see them on this iPad, then talk it through if you like."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "A notification at this time says only \"A quick look at your day?\". Tap it to see today's Doddy reminders and lists on this iPhone, then talk it through if you like."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Una notificación a esta hora dice solo “¿Un vistazo rápido a tu día?”. Tócala para ver los recordatorios y las listas de Doddy de hoy en este iPad y, si quieres, coméntalo con Doddy."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Una notificación a esta hora dice solo “¿Un vistazo rápido a tu día?”. Tócala para ver los recordatorios y las listas de Doddy de hoy en este iPhone y, si quieres, coméntalo con Doddy."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "À cette heure, une notification dit seulement « Un coup d’œil sur ta journée ? ». Touche-la pour voir les rappels et les listes Doddy du jour sur cet iPad, puis en parler avec lui si tu veux."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "À cette heure, une notification dit seulement « Un coup d’œil sur ta journée ? ». Touche-la pour voir les rappels et les listes Doddy du jour sur cet iPhone, puis en parler avec lui si tu veux."
-                }
-              }
-            }
-          }
-        },
-        "hr": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Obavijest u to vrijeme kaže samo „Kratak pogled na tvoj dan?“. Dodirni je da vidiš današnje Doddyjeve podsjetnike i popise na ovom iPadu, a zatim ih, ako želiš, prođi s njim u razgovoru."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Obavijest u to vrijeme kaže samo „Kratak pogled na tvoj dan?“. Dodirni je da vidiš današnje Doddyjeve podsjetnike i popise na ovom iPhoneu, a zatim ih, ako želiš, prođi s njim u razgovoru."
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "A quest'ora una notifica dice solo “Uno sguardo rapido alla tua giornata?”. Toccala per vedere i promemoria e le liste di Doddy di oggi su questo iPad, poi se vuoi parlane con lui."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "A quest'ora una notifica dice solo “Uno sguardo rapido alla tua giornata?”. Toccala per vedere i promemoria e le liste di Doddy di oggi su questo iPhone, poi se vuoi parlane con lui."
-                }
-              }
-            }
-          }
-        },
-        "ja": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "この時刻の通知には「今日の予定をさっと確認しますか？」とだけ表示されます。タップすると、このiPadにある今日のDoddyのリマインダーとリストが見られます。よければ、そのまま話して整理できます。"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "この時刻の通知には「今日の予定をさっと確認しますか？」とだけ表示されます。タップすると、このiPhoneにある今日のDoddyのリマインダーとリストが見られます。よければ、そのまま話して整理できます。"
+                  "value": "A notification at this time says how many Doddy reminders and lists wait today, never what they say. Tap it to see them on this iPhone, then talk it through if you like."
                 }
               }
             }
@@ -2052,49 +1944,13 @@
               "ipad": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O tej godzinie powiadomienie powie tylko „Szybki rzut oka na Twój dzień?”. Stuknij je, aby zobaczyć dzisiejsze przypomnienia Doddy’ego i listy na tym iPadzie, a potem, jeśli chcesz, omówić je."
+                  "value": "O tej godzinie powiadomienie powie, ile przypomnień Doddy’ego i list czeka na dziś, ale nigdy, co w nich jest. Stuknij je, aby zobaczyć je na tym iPadzie, a potem, jeśli chcesz, omówić je."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O tej godzinie powiadomienie powie tylko „Szybki rzut oka na Twój dzień?”. Stuknij je, aby zobaczyć dzisiejsze przypomnienia Doddy’ego i listy na tym iPhonie, a potem, jeśli chcesz, omówić je."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Uma notificação nesse horário diz só “Uma olhada rápida no seu dia?”. Toque nela para ver os lembretes e as listas de hoje do Doddy neste iPad e, se quiser, conversar sobre eles."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Uma notificação nesse horário diz só “Uma olhada rápida no seu dia?”. Toque nela para ver os lembretes e as listas de hoje do Doddy neste iPhone e, se quiser, conversar sobre eles."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "variations": {
-            "device": {
-              "ipad": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "到了这个时间，通知只会显示“快速看一眼你的一天？”。轻点它，就能在这台 iPad 上查看今天的 Doddy 提醒和清单，愿意的话再和 Doddy 聊一聊。"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "到了这个时间，通知只会显示“快速看一眼你的一天？”。轻点它，就能在这台 iPhone 上查看今天的 Doddy 提醒和清单，愿意的话再和 Doddy 聊一聊。"
+                  "value": "O tej godzinie powiadomienie powie, ile przypomnień Doddy’ego i list czeka na dziś, ale nigdy, co w nich jest. Stuknij je, aby zobaczyć je na tym iPhonie, a potem, jeśli chcesz, omówić je."
                 }
               }
             }
