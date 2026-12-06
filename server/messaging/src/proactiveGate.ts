@@ -233,6 +233,8 @@ export interface ProactiveDigest {
   held: { brief: number; silent: number; waits: number };
   /** Counts per source and decision, and per rule, for every decision in the window. */
   bySource: Record<string, Record<string, number>>;
+  /** Counts per reason code (the kind of item) and decision. */
+  byReason: Record<string, Record<string, number>>;
   byRule: Record<string, number>;
   /** What people said back: "less like this" (and per kind), "show these again", the notifications switch off and on. */
   signals: { lessLikeThis: number; showAgain: number; notificationsOff: number; notificationsOn: number };
@@ -246,14 +248,16 @@ export async function proactiveDigest(db: Pick<pg.Pool, "query">, opts: { days?:
   const from = new Date(now.getTime() - days * 86_400_000);
   const { rows: [a] } = await db.query<{ n: number }>(
     "SELECT count(DISTINCT account_id)::int AS n FROM devices WHERE last_seen_at >= $1 AND last_seen_at <= $2", [from, now]);
-  const { rows } = await db.query<{ source: string; decision: string; rule: string; n: number }>(
-    `SELECT source, decision, rule, count(*)::int AS n FROM proactive_decisions WHERE created_at >= $1 AND created_at <= $2
-     GROUP BY source, decision, rule ORDER BY source, decision, rule`, [from, now]);
+  const { rows } = await db.query<{ source: string; reason: string; decision: string; rule: string; n: number }>(
+    `SELECT source, reason, decision, rule, count(*)::int AS n FROM proactive_decisions WHERE created_at >= $1 AND created_at <= $2
+     GROUP BY source, reason, decision, rule ORDER BY source, reason, decision, rule`, [from, now]);
   const bySource: Record<string, Record<string, number>> = {};
+  const byReason: Record<string, Record<string, number>> = {};
   const byRule: Record<string, number> = {};
   const total: Record<string, number> = {};
   for (const r of rows) {
     (bySource[r.source] ??= {})[r.decision] = (bySource[r.source]![r.decision] ?? 0) + r.n;
+    (byReason[r.reason] ??= {})[r.decision] = (byReason[r.reason]![r.decision] ?? 0) + r.n;
     byRule[r.rule] = (byRule[r.rule] ?? 0) + r.n;
     total[r.decision] = (total[r.decision] ?? 0) + r.n;
   }
@@ -270,7 +274,7 @@ export async function proactiveDigest(db: Pick<pg.Pool, "query">, opts: { days?:
     pushesPerActivePerDay: activeAccounts ? Math.round((pushes / activeAccounts / days) * 100) / 100 : 0,
     texts: total.text ?? 0,
     held: { brief: total.brief ?? 0, silent: total.silent ?? 0, waits: total.waits ?? 0 },
-    bySource, byRule,
+    bySource, byReason, byRule,
     signals: {
       lessLikeThis: signalTotal("less_like_this"), showAgain: signalTotal("show_again"),
       notificationsOff: signalTotal("notifications_off"), notificationsOn: signalTotal("notifications_on"),
