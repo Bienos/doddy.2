@@ -229,6 +229,7 @@ describe("the gate in reachOut, against real Postgres", { skip: dbSkip }, () => 
     assert.deepEqual(d.held, { brief: 2, silent: 0, waits: 0 });
     assert.deepEqual(d.bySource, { call_result: { push: 1 }, deal_watch: { brief: 2 }, radar: { push: 1 }, watch: { push: 1 } });
     assert.deepEqual(d.byRule, { awaited: 1, high_value: 2, routine: 2 });
+    assert.deepEqual(d.byReason, { call_answered: { push: 1 }, deal_found: { brief: 2 }, price_below_limit: { push: 1 }, story_on_topic: { push: 1 } });
     const md = proactiveDigestMarkdown(d);
     assert.match(md, /Unasked notifications: 3 \(0\.21 per active account per day\)/);
     assert.match(md, /Held back: 2 for the brief/);
