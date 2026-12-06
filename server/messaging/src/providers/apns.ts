@@ -116,8 +116,17 @@ export class ApnsPushSender implements PushSender {
  * Doddy's message in Messages when the push arrives instead of only when someone opens it; the app has the
  * `remote-notification` background mode already (shared lists, ADR-284). The alert itself is unchanged. iOS decides
  * whether to wake the app (not after it was swiped away), so the app still asks again when it comes to the front.
+ * A kind Doddy tells on his own (`adjustable`) also names ADJUSTABLE_PUSH_CATEGORY, so a long press offers "Less like
+ * this" and "Why this?" (the app registers the category). A result the person waits for gets no category.
  */
 export function alertPayload(alert: { title: string; body: string }, data?: PushData): Record<string, unknown> {
   const wakes = data?.kind === "errand-result" || data?.kind === "file-ready";
-  return { aps: { alert, sound: "default", ...(wakes ? { "content-available": 1 } : {}) }, ...(data ? { doddy: data } : {}) };
+  const category = data?.adjustable ? { category: ADJUSTABLE_PUSH_CATEGORY } : {};
+  return {
+    aps: { alert, sound: "default", ...(wakes ? { "content-available": 1 } : {}), ...category },
+    ...(data ? { doddy: data } : {}),
+  };
 }
+
+/** The notification category of an adjustable push: the same string as `ServerPushHint.adjustableCategoryID` (DoddyCore). */
+export const ADJUSTABLE_PUSH_CATEGORY = "DODDY_ADJUSTABLE_PUSH";

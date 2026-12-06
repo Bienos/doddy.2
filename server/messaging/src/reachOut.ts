@@ -140,7 +140,7 @@ export async function reachOut(c: Queryable, m: ReachOutMessage): Promise<ReachO
     try {
       // A held notification is checked against the user's switch again when it is due (outbox.ts, sendPush).
       await enqueue(c, m.accountId, ["push"], m.pushBody, sendAt, m.pushKey,
-        { cipher: m.cipher, held: sendAt > m.now ? HELD_QUIET_HOURS : undefined });
+        { cipher: m.cipher, held: sendAt > m.now ? HELD_QUIET_HOURS : undefined, reason: cand.reason });
     } catch (err) {
       if (gate) {
         await returnCounter(c, "reach_out_text_account", key).catch(() => {});

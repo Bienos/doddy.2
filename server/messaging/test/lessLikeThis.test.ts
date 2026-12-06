@@ -12,7 +12,8 @@ import {
   REASONS, SILENT_BELOW, type Candidate, type ReasonCode,
 } from "../src/proactiveGate.js";
 import { reachOut, type ReachOutMessage } from "../src/reachOut.js";
-import { dbSkip, freshDb, testApp, testCipher } from "./helpers.js";
+import { dispatchDue, enqueue } from "../src/outbox.js";
+import { dbSkip, FakePush, freshDb, testApp, testCipher } from "./helpers.js";
 
 const A = "00000000-0000-4000-8000-000000000001";
 const lowered = (reason: ReasonCode, opts: { deadline?: boolean } = {}): Candidate => {
@@ -129,6 +130,33 @@ describe("less like this, against real Postgres", { skip: dbSkip }, () => {
     assert.deepEqual((await decisions(u.accountId)).slice(4), [
       "price_below_limit:push:high_value:70", "price_below_limit:push:high_value:70", "price_below_limit:brief:over_budget:70",
     ]);
+  });
+
+  test("the push carries the gate's reason code and whether Less like this applies, never the item's words", async () => {
+    const u = await user();
+    const id = "6f1c2a9e-0000-4000-8000-0000000000aa";
+    assert.equal(await reachOut(db, message(u.accountId, "price_below_limit",
+      { pushKey: `watch-triggered:${id}`, pushBody: "Cena spadła poniżej Twojego limitu." })), "push");
+    assert.equal(await reachOut(db, message(u.accountId, "task_done", { pushKey: `errand-result:${id}`, pushBody: "Gotowe." })), "push");
+    const stored = await db.query<{ idempotency_key: string; push_reason: string | null }>(
+      "SELECT idempotency_key, push_reason FROM outbound_messages WHERE account_id = $1 ORDER BY idempotency_key", [u.accountId]);
+    assert.deepEqual(stored.rows, [
+      { idempotency_key: `errand-result:${id}`, push_reason: "task_done" },
+      { idempotency_key: `watch-triggered:${id}`, push_reason: "price_below_limit" },
+    ]);
+    await db.query("UPDATE outbound_messages SET send_at = now() WHERE account_id = $1", [u.accountId]);
+    const push = new FakePush();
+    await dispatchDue(db, { push, cipher: testCipher });
+    // Other tests' pushes in this database are due too: only this account's two are read.
+    const sent = push.sent.filter((p) => p.body !== "x").map((p) => ({ body: p.body, data: p.data }))
+      .sort((a, b) => a.body.localeCompare(b.body));
+    assert.deepEqual(sent, [
+      { body: "Cena spadła poniżej Twojego limitu.", data: { kind: "price-watch", reason: "price_below_limit", adjustable: true } },
+      { body: "Gotowe.", data: { kind: "errand-result", reason: "task_done", adjustable: false } },
+    ]);
+    // A text never carries a code, and a push queued without one (the daily brief) carries only its kind.
+    await enqueue(db, u.accountId, ["push"], "x", new Date(), "brief:2026-12-01", { cipher: testCipher });
+    assert.equal((await db.query("SELECT push_reason FROM outbound_messages WHERE idempotency_key = 'brief:2026-12-01'")).rows[0]!.push_reason, null);
   });
 
   test("the owner's digest counts less like this per kind, show again and the notifications switch, codes only", async () => {

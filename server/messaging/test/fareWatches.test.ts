@@ -342,7 +342,8 @@ describe("fare watches", { skip: dbSkip }, () => {
     await dispatchDue(db, { push: w.push, sms: w.sms, cipher: testCipher });
     assert.equal(w.push.sent.length, 1);
     assert.equal(w.push.sent[0]!.body.includes("Barcelona"), false, "the lock screen never shows the route");
-    assert.deepEqual(w.push.sent[0]!.data, { kind: "fare-watch" });
+    // The kind, the gate's reason code and whether "Less like this" applies: codes only, never the route or the price.
+    assert.deepEqual(w.push.sent[0]!.data, { kind: "fare-watch", reason: "fare_below_limit", adjustable: true });
     // A cheaper one an hour after a message: over the day's cap, so it waits in the app.
     w.advance(-DAY + HOUR);
     await db.query("UPDATE fare_watches SET next_check_at = $1", [w.clock.now]);

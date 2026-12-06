@@ -23,6 +23,9 @@ public enum ServerPushKind: String, Equatable, Sendable {
     /// The daily brief (`server/messaging/src/dailyBrief.ts`): open "Waiting for you", which lists what the server's gate
     /// held back, per kind. The notification counts kinds only.
     case brief = "brief"
+    /// A price watch's push (a price under the limit, or a watch that stopped). It carries its kind only together with
+    /// its reason code, for "Less like this" (`ServerPushHint`); a tap just opens the app, as before.
+    case priceWatch = "price-watch"
 
     /// Opens "Waiting for you" when tapped. The app's screens wire this; DoddyCore only says it.
     public var opensBrief: Bool { self == .brief }

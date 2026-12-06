@@ -75,6 +75,8 @@ struct HomeView: View {
     @State private var showWaiting = false
     /// Where a row of "Waiting for you" asked to go, opened once that sheet has closed.
     @State private var waitingPlace: WaitingPlace?
+    /// The reason "Why this?" on a notification asked "Waiting for you" to explain; nil when opened any other way.
+    @State private var waitingFocus: ProactiveReason?
     @AppStorage(PreferenceKey.hideCharacterArt) private var hideCharacterArt = false
     /// First visit (ADR-326): until a conversation has really connected, Home keeps to talking and
     /// holds back the voice picker (ADR-443) and the Back Tap and Today offers.
@@ -158,7 +160,7 @@ struct HomeView: View {
             .sheet(isPresented: $showTrips, onDismiss: { TripsModel.shared.reload() }) { TripsView() }
             .sheet(isPresented: $showFareWatches) { FareWatchesView() }
             .sheet(isPresented: $showWaiting, onDismiss: openWaitingPlace) {
-                WaitingForYouView(open: { place in waitingPlace = place; showWaiting = false })
+                WaitingForYouView(focus: waitingFocus, open: { place in waitingPlace = place; showWaiting = false })
             }
             .sheet(isPresented: Binding(get: { router.isRecordingsPresented }, set: { router.isRecordingsPresented = $0 })) { RecordingsView() }
             .sheet(isPresented: $showCapabilities, onDismiss: openAbility) { CapabilitiesSheet(open: { abilityToOpen = $0 }) }
@@ -223,6 +225,9 @@ struct HomeView: View {
             .onChange(of: router.isBriefRequested, initial: true) { _, requested in
                 guard requested else { return }
                 router.isBriefRequested = false
+                // "Why this?" on a notification names the reason to explain at the top; a tap on the brief names none.
+                waitingFocus = router.briefFocus
+                router.briefFocus = nil
                 showWaiting = true
             }
             // A fare watch's push, tapped (owner, 1 Dec 2026): Fare watches, where the deal and its Kiwi.com link are.
@@ -432,6 +437,8 @@ struct HomeView: View {
             DueRemindersView()
             // A payment that was sent and never confirmed (ADR-736): hidden unless payments were once switched on.
             UnconfirmedPaymentsBanner()
+            // "Less like this" from a notification that the server didn't confirm (PushFeedback.swift, DOD-08).
+            PushFeedbackNotice()
             if let problem = store.environment.storageProblem {
                 ProblemView(message: problem, showsDoddy: true, onDoddysScreen: true)
             }

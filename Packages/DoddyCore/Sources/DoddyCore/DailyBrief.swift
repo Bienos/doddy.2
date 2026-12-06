@@ -37,6 +37,32 @@ public struct DailyBriefState: Codable, Equatable, Sendable {
     /// Whether the person asked for less of this kind.
     public func isLessened(_ reason: String) -> Bool { lessLikeThis.contains(reason) }
 
+    /// "Waiting for you", one row per kind: the server's rows (one per source and reason) put together under the kind's
+    /// name, so two rows never read the same ("Flights" twice). Newest kind first, and inside a row the newest reason first.
+    public var groups: [WaitingGroup] {
+        var order: [WaitingKind] = []
+        var items: [WaitingKind: [WaitingItem]] = [:]
+        for item in waiting {
+            let kind = WaitingKind(source: item.source)
+            if items[kind] == nil { order.append(kind) }
+            items[kind, default: []].append(item)
+        }
+        return order.map { WaitingGroup(kind: $0, items: items[$0] ?? []) }
+    }
+
+    /// The row's one "Less like this" reads as on when every kind in it Doddy tells on his own was lowered.
+    public func isLessened(_ group: WaitingGroup) -> Bool {
+        let reasons = group.adjustableReasons
+        return !reasons.isEmpty && reasons.allSatisfy { isLessened($0.rawValue) }
+    }
+
+    /// What the row's one button changes: "Show these again" for every reason in the row when all are lowered, otherwise
+    /// "Less like this" for the ones not lowered yet. Empty for a row with nothing Doddy tells on his own.
+    public func lessLikeThisChanges(for group: WaitingGroup) -> (reasons: [ProactiveReason], on: Bool) {
+        if isLessened(group) { return (group.adjustableReasons, false) }
+        return (group.adjustableReasons.filter { !isLessened($0.rawValue) }, true)
+    }
+
     /// Hour and minute of `time`, or 08:30 when the server sent something unreadable.
     public var clock: (hour: Int, minute: Int) {
         let parts = time.split(separator: ":").compactMap { Int($0) }
@@ -71,6 +97,42 @@ public struct WaitingItem: Codable, Equatable, Sendable, Identifiable {
 
     /// The reason in plain fixed words ("Why this?"); nil for a code this build doesn't know.
     public var why: ProactiveReason? { ProactiveReason(rawValue: reason) }
+}
+
+/// The kind a row of "Waiting for you" is named after (`BriefWords.kind`): the server's sources, with the ones that share
+/// a name ("Other") put together.
+public enum WaitingKind: String, Equatable, Hashable, Sendable, CaseIterable {
+    case leafletDeals, flights, prices, radar, other
+
+    public init(source: String) {
+        switch source {
+        case "deal_watch": self = .leafletDeals
+        case "fare_watch": self = .flights
+        case "watch": self = .prices
+        case "radar": self = .radar
+        default: self = .other
+        }
+    }
+}
+
+/// One row of "Waiting for you": every held item of one kind, with the reasons inside it.
+public struct WaitingGroup: Equatable, Sendable, Identifiable {
+    public let kind: WaitingKind
+    /// The server's rows for this kind, newest first.
+    public let items: [WaitingItem]
+
+    public var id: String { kind.rawValue }
+    public var count: Int { items.reduce(0) { $0 + $1.count } }
+    /// The newest item's screen: where a tap on the row goes.
+    public var place: WaitingPlace { items.first?.place ?? .messages }
+    /// The row's reasons, newest first, each once; a code this build doesn't know is left out of the words.
+    public var reasons: [ProactiveReason] {
+        var seen: [ProactiveReason] = []
+        for case let why? in items.map(\.why) where !seen.contains(why) { seen.append(why) }
+        return seen
+    }
+    /// The reasons "Less like this" can lower (Doddy told them on his own); empty: the row offers no such button.
+    public var adjustableReasons: [ProactiveReason] { reasons.filter(\.canLessen) }
 }
 
 /// The reason codes of the server's gate (`server/messaging/src/proactiveGate.ts`, `REASONS`) that the app explains in
@@ -206,6 +268,47 @@ public enum BriefWords {
     }
 
     public static func count(_ n: Int, _ l: NotificationLanguage) -> String { text(l, "Czeka: \(n)", "\(n) waiting") }
+
+    /// A row's name: the kind, as `kind(_:_:)` names its sources.
+    public static func kind(_ kind: WaitingKind, _ l: NotificationLanguage) -> String {
+        switch kind {
+        case .leafletDeals: return self.kind("deal_watch", l)
+        case .flights: return self.kind("fare_watch", l)
+        case .prices: return self.kind("watch", l)
+        case .radar: return self.kind("radar", l)
+        case .other: return self.kind("other", l)
+        }
+    }
+
+    /// A reason in a few fixed words, for the line under a row's name. Never an item's words.
+    public static func reason(_ reason: ProactiveReason, _ l: NotificationLanguage) -> String {
+        switch reason {
+        case .priceBelowLimit: text(l, "cena poniżej Twojego limitu", "a price under your limit")
+        case .watchStopped: text(l, "obserwowanie ceny się zatrzymało", "a price watch stopped")
+        case .fareBelowLimit: text(l, "lot w Twoim limicie", "a flight within your limit")
+        case .fareBelowTypical: text(l, "lot tańszy niż zwykle", "a flight cheaper than usual")
+        case .dealFound: text(l, "oferta z gazetki na to, co obserwujesz", "a leaflet offer for something you watch")
+        case .storyOnTopic: text(l, "artykuł na temat z radaru", "a story on a radar topic")
+        case .taskDone, .taskFailed: text(l, "zadanie się skończyło", "a task finished")
+        case .itemReady, .itemNeedsLook, .itemFailed: text(l, "rzecz ze Studia jest gotowa", "a Studio item is ready")
+        case .callAnswered: text(l, "rozmowa ma odpowiedź", "a call has its answer")
+        case .fileReady, .fileFailed: text(l, "plik jest gotowy", "a file is ready")
+        case .radarSummary: text(l, "dzienne podsumowanie radaru", "the radar's daily summary")
+        }
+    }
+
+    /// The line under a row's name: how many, and the reasons inside it ("3 waiting: a flight within your limit; a flight
+    /// cheaper than usual"). Just the count when this build knows none of the codes.
+    public static func groupLine(_ group: WaitingGroup, _ l: NotificationLanguage) -> String {
+        let reasons = group.reasons.map { reason($0, l) }
+        guard !reasons.isEmpty else { return count(group.count, l) }
+        return count(group.count, l) + text(l, " — ", ": ") + reasons.joined(separator: "; ")
+    }
+
+    // MARK: The notification's actions (kinds Doddy tells on his own)
+
+    public static func lessLikeThisAction(_ l: NotificationLanguage) -> String { text(l, "Mniej takich", "Less like this") }
+    public static func whyThisAction(_ l: NotificationLanguage) -> String { text(l, "Dlaczego to?", "Why this?") }
 
     // MARK: Settings
 

@@ -78,6 +78,8 @@ enum LaunchWork {
             TemporaryShareFiles.removeAll()
             await store.learning?.reload()
             await SystemNoteNotifications.registerCategory()
+            // "Less like this" and "Why this?" on pushes of kinds Doddy tells on his own (PushFeedback.swift).
+            await PushFeedback.registerCategory()
             ShoppingModeController.shared.reattach()
             await SharedListsController.shared.load()
         }
