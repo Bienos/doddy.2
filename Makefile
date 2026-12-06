@@ -1,4 +1,4 @@
-.PHONY: project project-iphone project-watch project-mac update-packages test-core ci ci-core
+.PHONY: project project-iphone project-watch project-mac update-packages test-core recall-on-device ci ci-core
 project:        ## generate Doddy.xcodeproj from project.yml: iPhone/iPad app (macOS, needs xcodegen)
 	xcodegen generate --spec project.yml
 	@scripts/install_package_resolved.sh Doddy.xcodeproj
@@ -21,6 +21,8 @@ project-mac:    ## PAUSED: generate DoddyMac.xcodeproj (Mac menu bar app and wid
 	xcodegen generate --spec project-mac.yml
 test-core:      ## Swift package tests (any platform with Swift 6)
 	swift test --package-path Packages/DoddyCore $(if $(filter Linux,$(shell uname)),-Xswiftc -DSQLITE_DISABLE_SNAPSHOT -Xlinker --allow-shlib-undefined)
+recall-on-device: ## Mac: recall benchmark with Apple's on-device model; writes docs/quality/RECALL_BENCHMARK_ON_DEVICE.md
+	scripts/recall_benchmark_on_device.sh
 ci:             ## full checks; exits non-zero if anything cannot run
 	scripts/ci.sh
 ci-core:        ## checks that can run without Xcode; iOS app reported NOT RUN

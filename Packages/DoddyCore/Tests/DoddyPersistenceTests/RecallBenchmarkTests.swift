@@ -22,7 +22,8 @@ import XCTest
 /// Each set also runs through hybrid recall (`HybridRecallService`, off in the app by default) with the test embedder
 /// (`HashedWordEmbedder`: words and spelling, not meaning), against its own baselines
 /// (`recall_baseline_v1_hybrid.json`, `recall_baseline_v2_hybrid.json`). Apple's on-device model can't run on Linux,
-/// so the real meaning search is not measured here.
+/// so the real meaning search is not measured here: `RecallBenchmarkOnDeviceTests` (macOS,
+/// `scripts/recall_benchmark_on_device.sh`) runs both sets with it.
 final class RecallBenchmarkTests: XCTestCase {
     static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -255,7 +256,9 @@ final class RecallBenchmarkTests: XCTestCase {
 
     // MARK: Running
 
-    static func run(_ corpus: Corpus, hybrid: Bool = false) async throws -> [QueryResult] {
+    /// `embedder` is used only when `hybrid` is set: the Linux test embedder by default; the on-device benchmark
+    /// (`RecallBenchmarkOnDeviceTests`, macOS) passes Apple's model.
+    static func run(_ corpus: Corpus, hybrid: Bool = false, embedder: any MemoryEmbedder = HashedWordEmbedder()) async throws -> [QueryResult] {
         let repo = try SQLiteMemoryRepository.inMemory()
         var noteIDByRecord: [UUID: String] = [:]
         // A note without captured_at (all of v1) is one minute after the one before it, oldest
@@ -269,7 +272,7 @@ final class RecallBenchmarkTests: XCTestCase {
             let saved = try await repo.save(NewMemory(text: note.text, capturedAt: capturedAt))
             noteIDByRecord[saved.id] = note.id
         }
-        if hybrid { return try await runHybrid(corpus, repo, noteIDByRecord, lastNote: dated.map(\.1).max() ?? t0) }
+        if hybrid { return try await runHybrid(corpus, repo, noteIDByRecord, lastNote: dated.map(\.1).max() ?? t0, embedder: embedder) }
         let recall = RepositoryRecallService(repository: repo)
         var results: [QueryResult] = []
         for query in corpus.queries {
@@ -287,12 +290,14 @@ final class RecallBenchmarkTests: XCTestCase {
 
     /// Hybrid recall over the same store: every note embedded first (as the app does after each save), questions asked
     /// at the set's "now" (v1 has none: a day after its last note) in UTC with weeks from Monday, as v2's labels read them.
-    static func runHybrid(_ corpus: Corpus, _ repo: SQLiteMemoryRepository, _ noteIDByRecord: [UUID: String], lastNote: Date) async throws -> [QueryResult] {
+    static func runHybrid(
+        _ corpus: Corpus, _ repo: SQLiteMemoryRepository, _ noteIDByRecord: [UUID: String], lastNote: Date, embedder: any MemoryEmbedder
+    ) async throws -> [QueryResult] {
         let now = corpus.now.flatMap(Corpus.date) ?? lastNote.addingTimeInterval(86_400)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         calendar.firstWeekday = 2
-        let service = HybridRecallService(repository: repo, vectors: repo, embedder: HashedWordEmbedder(), now: { now }, calendar: calendar)
+        let service = HybridRecallService(repository: repo, vectors: repo, embedder: embedder, now: { now }, calendar: calendar)
         _ = try await service.indexAll()
         var results: [QueryResult] = []
         for query in corpus.queries {
@@ -514,26 +519,83 @@ enum Report {
         return "wanted \(wanted), got \(got)"
     }
 
+    static func pct(_ part: Int, _ whole: Int) -> String {
+        whole == 0 ? "–" : "\(part)/\(whole) (\(Int((Double(part) / Double(whole) * 100).rounded()))%)"
+    }
+
+    /// One row of the score table; `extended` (a set with categories, v2) adds the needed-notes and newest-version columns.
+    static func row(_ label: String, _ group: [QueryResult], extended: Bool) -> String {
+        let s = Score(group)
+        let mrr = s.findCount == 0 ? "–" : String(format: "%.2f", s.reciprocalRankSum / Double(s.findCount))
+        let wrong = s.findCount == 0 ? "–" : String(format: "%.1f", Double(s.wrongShown) / Double(s.findCount))
+        let added = extended
+            ? " \(pct(s.allFound, s.needAllCount)) | \(pct(s.newestFirst, s.olderCount)) | \(pct(s.olderAbove, s.olderCount)) |" : ""
+        return "| \(label) | \(pct(s.found, s.findCount)) | \(pct(s.top1, s.findCount)) | \(pct(s.top3, s.findCount)) | \(mrr) | \(wrong) | \(pct(s.flaggedPartial, s.findCount)) |\(added) \(pct(s.saidNoMatch, s.missCount)) | \(pct(s.honestAnswers, s.missCount)) |"
+    }
+
+    static func header(extended: Bool) -> String {
+        let addedHeader = extended ? " Every needed note shown | Newest version above older ones | Older version shown first |" : ""
+        return "| | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial |\(addedHeader) Said \"no match\" | Honest answer (no match, or flagged partial) |"
+    }
+
+    static func divider(extended: Bool) -> String {
+        extended ? "|---|---|---|---|---|---|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|---|---|"
+    }
+
+    /// The word search next to hybrid recall: the score rows (by language, by category for v2), how many notes were
+    /// shown as "close in meaning", and what hybrid recall changed question by question. Used by both reports.
+    static func hybridComparison(_ corpus: Corpus, _ results: [QueryResult], _ hybrid: [QueryResult]) -> [String] {
+        let extended = corpus.categories != nil
+        var out: [String] = []
+        func line(_ text: String = "") { out.append(text) }
+        func row(_ label: String, _ group: [QueryResult]) -> String { Report.row(label, group, extended: extended) }
+        let header = Report.header(extended: extended)
+        let divider = Report.divider(extended: extended)
+        line(header)
+        line(divider)
+        line(row("Word search (shipping)", results))
+        line(row("Hybrid", hybrid))
+        line(row("Hybrid, English questions", hybrid.filter { $0.query.lang == "en" }))
+        line(row("Hybrid, Polish questions", hybrid.filter { $0.query.lang == "pl" }))
+        if extended {
+            for category in corpus.categories ?? [] {
+                line(row("`\(category)`, word search", results.filter { $0.query.tags.contains(category) }))
+                line(row("`\(category)`, hybrid", hybrid.filter { $0.query.tags.contains(category) }))
+            }
+        }
+        let answerable = hybrid.filter { !$0.shouldMiss }
+        let closeShown = answerable.map(\.closeInMeaning).reduce(0, +)
+        let closeOnMisses = hybrid.filter(\.shouldMiss).map(\.closeInMeaning).reduce(0, +)
+        line()
+        line("Notes shown as \"close in meaning\" (never as a word match): \(closeShown) on questions that have an answer, \(closeOnMisses) on questions that have none.")
+        line()
+        line("### What hybrid recall changed")
+        line()
+        var changes: [String] = []
+        for (word, mixed) in zip(results, hybrid) {
+            var what: [String] = []
+            if word.passed != mixed.passed { what.append(mixed.passed ? "now found" : "no longer found") }
+            if word.first != mixed.first { what.append(mixed.first ? "now first" : "no longer first") }
+            if word.newestFirst != mixed.newestFirst, !word.olderVersions.isEmpty { what.append(mixed.newestFirst ? "newest version now above older" : "older version now above newest") }
+            if word.query.needAll == true, word.allFound != mixed.allFound { what.append(mixed.allFound ? "every needed note now shown" : "a needed note no longer shown") }
+            if word.partial != mixed.partial, !word.shouldMiss { what.append(mixed.partial ? "now flagged partial" : "no longer flagged partial") }
+            guard !what.isEmpty else { continue }
+            changes.append("- **\(word.query.id)** \"\(word.query.query)\" — \(what.joined(separator: ", ")); hybrid: \(describe(mixed))")
+        }
+        if changes.isEmpty { line("Nothing.") }
+        changes.forEach { line($0) }
+        return out
+    }
+
     /// `source` is the test set's file name. A set with categories (v2) also gets the category
     /// table, the needed-notes and newest-version columns, and capture dates; v1's report is unchanged.
     static func markdown(_ corpus: Corpus, _ results: [QueryResult], hybrid: [QueryResult]? = nil, source: String) -> String {
         let extended = corpus.categories != nil
         var out: [String] = []
         func line(_ text: String = "") { out.append(text) }
-        func pct(_ part: Int, _ whole: Int) -> String {
-            whole == 0 ? "–" : "\(part)/\(whole) (\(Int((Double(part) / Double(whole) * 100).rounded()))%)"
-        }
-        func row(_ label: String, _ group: [QueryResult]) -> String {
-            let s = Score(group)
-            let mrr = s.findCount == 0 ? "–" : String(format: "%.2f", s.reciprocalRankSum / Double(s.findCount))
-            let wrong = s.findCount == 0 ? "–" : String(format: "%.1f", Double(s.wrongShown) / Double(s.findCount))
-            let added = extended
-                ? " \(pct(s.allFound, s.needAllCount)) | \(pct(s.newestFirst, s.olderCount)) | \(pct(s.olderAbove, s.olderCount)) |" : ""
-            return "| \(label) | \(pct(s.found, s.findCount)) | \(pct(s.top1, s.findCount)) | \(pct(s.top3, s.findCount)) | \(mrr) | \(wrong) | \(pct(s.flaggedPartial, s.findCount)) |\(added) \(pct(s.saidNoMatch, s.missCount)) | \(pct(s.honestAnswers, s.missCount)) |"
-        }
-        let addedHeader = extended ? " Every needed note shown | Newest version above older ones | Older version shown first |" : ""
-        let header = "| | Found (any right note in the list) | Right note first | Right note in top 3 | MRR | Wrong notes shown per question | Answer flagged partial |\(addedHeader) Said \"no match\" | Honest answer (no match, or flagged partial) |"
-        let divider = extended ? "|---|---|---|---|---|---|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|---|---|"
+        func row(_ label: String, _ group: [QueryResult]) -> String { Report.row(label, group, extended: extended) }
+        let header = Report.header(extended: extended)
+        let divider = Report.divider(extended: extended)
         let all = Score(results)
 
         line(extended ? "# Recall benchmark v\(corpus.version) — generated report" : "# Recall benchmark — generated report")
@@ -582,41 +644,9 @@ enum Report {
             line()
             line("The same questions through `HybridRecallService`: the word search above fused with a vector search (reciprocal rank fusion, k = 60), notes found by meaning only labelled \"close in meaning\" (at most 3), notes about the same thing newest first, and time words (\"last week\", \"wczoraj\") read as a capture-date period at the set's \"now\" (v1 has none: a day after its last note), UTC, weeks from Monday. It is off by default in the app (`HybridRecallFlag`).")
             line()
-            line("**The embedder here is not a meaning model.** `HashedWordEmbedder` (tests only) hashes a note's words and their letter trigrams: it relates spellings (\"zapłaciłam\" / \"zapłacone\"), never meanings (\"live\" / \"moved\") or languages. These rows measure the fusion, recency and period steps. Apple's on-device model (`OnDeviceEmbedder`, used in the app) can't run on Linux; it has not been measured, and turning hybrid recall on waits for an on-device run with it.")
+            line("**The embedder here is not a meaning model.** `HashedWordEmbedder` (tests only) hashes a note's words and their letter trigrams: it relates spellings (\"zapłaciłam\" / \"zapłacone\"), never meanings (\"live\" / \"moved\") or languages. These rows measure the fusion, recency and period steps. Apple's on-device model (`OnDeviceEmbedder`, used in the app) can't run on Linux; it is measured on a Mac by `scripts/recall_benchmark_on_device.sh` (`docs/quality/RECALL_BENCHMARK_ON_DEVICE.md`), and turning hybrid recall on waits for that run.")
             line()
-            line(header)
-            line(divider)
-            line(row("Word search (shipping)", results))
-            line(row("Hybrid", hybrid))
-            line(row("Hybrid, English questions", hybrid.filter { $0.query.lang == "en" }))
-            line(row("Hybrid, Polish questions", hybrid.filter { $0.query.lang == "pl" }))
-            if extended {
-                for category in corpus.categories ?? [] {
-                    line(row("`\(category)`, word search", results.filter { $0.query.tags.contains(category) }))
-                    line(row("`\(category)`, hybrid", hybrid.filter { $0.query.tags.contains(category) }))
-                }
-            }
-            let answerable = hybrid.filter { !$0.shouldMiss }
-            let closeShown = answerable.map(\.closeInMeaning).reduce(0, +)
-            let closeOnMisses = hybrid.filter(\.shouldMiss).map(\.closeInMeaning).reduce(0, +)
-            line()
-            line("Notes shown as \"close in meaning\" (never as a word match): \(closeShown) on questions that have an answer, \(closeOnMisses) on questions that have none.")
-            line()
-            line("### What hybrid recall changed")
-            line()
-            var changes: [String] = []
-            for (word, mixed) in zip(results, hybrid) {
-                var what: [String] = []
-                if word.passed != mixed.passed { what.append(mixed.passed ? "now found" : "no longer found") }
-                if word.first != mixed.first { what.append(mixed.first ? "now first" : "no longer first") }
-                if word.newestFirst != mixed.newestFirst, !word.olderVersions.isEmpty { what.append(mixed.newestFirst ? "newest version now above older" : "older version now above newest") }
-                if word.query.needAll == true, word.allFound != mixed.allFound { what.append(mixed.allFound ? "every needed note now shown" : "a needed note no longer shown") }
-                if word.partial != mixed.partial, !word.shouldMiss { what.append(mixed.partial ? "now flagged partial" : "no longer flagged partial") }
-                guard !what.isEmpty else { continue }
-                changes.append("- **\(word.query.id)** \"\(word.query.query)\" — \(what.joined(separator: ", ")); hybrid: \(describe(mixed))")
-            }
-            if changes.isEmpty { line("Nothing.") }
-            changes.forEach { line($0) }
+            hybridComparison(corpus, results, hybrid).forEach { line($0) }
         }
         line()
         line("## By kind of question")
