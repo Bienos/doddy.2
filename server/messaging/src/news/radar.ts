@@ -334,7 +334,7 @@ async function queuePush(ctx: RadarContext, c: pg.PoolClient, accountId: string,
     return "cap";
   }
   try {
-    await enqueue(c, accountId, ["push"], body, now, key, { cipher: ctx.cipher });
+    await enqueue(c, accountId, ["push"], body, now, key, { cipher: ctx.cipher, reason: cand.reason });
   } catch (err) {
     if (err instanceof EncryptionNotConfigured) {
       await settle(c, gate, "waits", now, "no_channel");

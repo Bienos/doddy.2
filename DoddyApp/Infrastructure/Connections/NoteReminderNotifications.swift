@@ -170,6 +170,9 @@ extension TimerBanners {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let action = response.actionIdentifier
         let requestID = response.notification.request.identifier
+        // "Less like this" or "Why this?" on a push of a kind Doddy tells on his own (PushFeedback.swift). A plain tap on the
+        // same push is not one of them and is routed below, as before.
+        if await PushFeedback.handle(action: action, userInfo: response.notification.request.content.userInfo) { return }
         // A call Doddy made for the person has its answer ready (ADR-730): the tap opens Files › Calls,
         // where the recap is. The push says only that (the server sends a kind, never words or ids).
         let serverPush = ServerPushKind.parse(response.notification.request.content.userInfo)

@@ -23,7 +23,15 @@ export interface PushSender {
   send(target: PushTarget, alert: { title: string; body: string }, messageId: string, data?: PushData): Promise<SendOutcome>;
 }
 
-export interface PushData { kind: "call-result" | "errand-result" | "file-ready" | "radar" | "deal-watch" | "fare-watch" | "brief" }
+export interface PushData {
+  kind: "call-result" | "errand-result" | "file-ready" | "radar" | "deal-watch" | "fare-watch" | "brief" | "price-watch";
+  /**
+   * The gate's reason code (proactiveGate.ts, REASONS) for a push that passed the gate: a fixed code, never words. With
+   * `adjustable`, whether "Less like this" applies to it (the app then offers it on the notification).
+   */
+  reason?: string;
+  adjustable?: boolean;
+}
 
 export interface SmsSender {
   send(toE164: string, body: string): Promise<SendOutcome>;

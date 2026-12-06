@@ -211,7 +211,9 @@ describe("deal watches", { skip: dbSkip }, () => {
     // The push says nothing of the item, the shop or the price. (Queued on the test's clock, an hour ahead of the database's.)
     await db.query("UPDATE outbound_messages SET send_at = now() - interval '1 minute' WHERE idempotency_key = $1", [keys[0]]);
     await dispatchDue(db, { push: w.push, sms: w.sms, cipher: testCipher });
-    assert.deepEqual(w.push.sent.map((s) => [s.body, s.data]), [[pushText("pl"), { kind: "deal-watch" }]]);
+    // The kind, the gate's reason code and whether "Less like this" applies: codes only, never the item, shop or price.
+    assert.deepEqual(w.push.sent.map((s) => [s.body, s.data]),
+      [[pushText("pl"), { kind: "deal-watch", reason: "deal_found", adjustable: true }]]);
     assert.doesNotMatch(pushText("pl") + pushText("en"), /mas|lidl|4,79|zł/i);
 
     // Checked at most once a day: a scan an hour later checks nothing.

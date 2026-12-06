@@ -338,12 +338,16 @@ final class ShortcutRouter {
     /// the server held back, per kind. Navigation only: it starts nothing and sends nothing. Asking for Home first brings
     /// the app back to the Home tab (RootView handles `.home`); Home takes the request once (its `.onChange`).
     var isBriefRequested = false
+    /// "Why this?" on a notification (PushFeedback.swift): the reason "Waiting for you" explains at its top. Home takes it
+    /// together with `isBriefRequested`.
+    var briefFocus: ProactiveReason?
 
-    func briefOpened() {
-        guard mayGoAhead(.openNoteSheet, again: { [self] in briefOpened() }) else { return }
+    func briefOpened(focus: ProactiveReason? = nil) {
+        guard mayGoAhead(.openNoteSheet, again: { [self] in briefOpened(focus: focus) }) else { return }
         guard !isVoicePresented, drafts.shown == nil else { return }
         isSetupPresented = false
         screenRequest = .home
+        briefFocus = focus
         isBriefRequested = true
     }
 

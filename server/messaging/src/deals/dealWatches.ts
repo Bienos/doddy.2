@@ -389,7 +389,7 @@ async function queuePush(c: pg.PoolClient, ctx: DealWatchContext, accountId: str
     return "cap";
   }
   try {
-    await enqueue(c, accountId, ["push"], pushText(language), now, key, { cipher: ctx.cipher });
+    await enqueue(c, accountId, ["push"], pushText(language), now, key, { cipher: ctx.cipher, reason: cand.reason });
   } catch (err) {
     if (err instanceof EncryptionNotConfigured) {
       await settle(c, gate, "waits", now, "no_channel");

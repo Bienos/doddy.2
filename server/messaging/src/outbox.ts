@@ -13,6 +13,7 @@ import { CONTACT_TEXTS_PER_DAY, contactOptedOut, recordContactOptOut } from "./c
 import type { PushData, PushSender, SendOutcome, SmsSender } from "./providers/types.js";
 import { returnServerSlot, takeServerSlot } from "./serverUsage.js";
 import { reachOutSettings } from "./reachOut.js";
+import { adjustable, REASONS, type ReasonCode } from "./proactiveGate.js";
 
 export type Channel = "push" | "sms";
 
@@ -103,6 +104,11 @@ export interface EnqueueOptions {
    * worker reads the user's "Notifications from Doddy" switch again when it is due and sends nothing if it is off.
    */
   held?: typeof HELD_QUIET_HOURS;
+  /**
+   * The gate's reason code of a notification Doddy sends unasked (proactiveGate.ts): stored with the push and sent next
+   * to its kind (pushData), so the app can offer "Less like this" on the notification. A fixed code, never words.
+   */
+  reason?: ReasonCode;
 }
 
 /** The error_code of a notification queued for the end of the user's quiet hours (EnqueueOptions.held). */
@@ -138,12 +144,13 @@ export async function enqueue(
       ({ rowCount: inserted } = await db.query(
         `INSERT INTO outbound_messages
            (id, account_id, channel, idempotency_key, body, body_ciphertext, body_key_version, send_at, state, payload_hash,
-            body_hash, approved_text, approval_hash, to_e164, error_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, $11, $12, $13, $14)
+            body_hash, approved_text, approval_hash, to_e164, error_code, push_reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (account_id, channel, idempotency_key) DO NOTHING`,
         [id, accountId, channel, idempotencyKey, sealed ? null : body, sealed ?? null,
           sealed ? opts.cipher!.keyVersion : null, sendAt, payloadHash, bodyHash, approval !== null, approval, to,
-          channel === "push" ? opts.held ?? null : null]));
+          channel === "push" ? opts.held ?? null : null,
+          channel === "push" && opts.reason && Object.hasOwn(REASONS, opts.reason) ? opts.reason : null]));
     } catch (err) {
       // Inside a transaction the rollback undoes the count anyway; outside one it must be given back here.
       await slots?.giveBack().catch(() => {});
@@ -203,6 +210,8 @@ interface Claimed {
   to_e164?: string | null;
   /** HELD_QUIET_HOURS for a notification Doddy held until quiet hours ended. */
   error_code?: string | null;
+  /** The gate's reason code of an unasked notification (EnqueueOptions.reason). */
+  push_reason?: string | null;
 }
 interface ClaimedRow extends Omit<Claimed, "body"> { body: string | null; body_ciphertext: Buffer | null }
 
@@ -233,7 +242,7 @@ export async function dispatchDue(db: Db, senders: Senders, batch = 20): Promise
      SET state = 'sending', attempts = m.attempts + 1, updated_at = now()
      FROM due WHERE m.id = due.id
      RETURNING m.id, m.account_id, m.channel, m.body, m.body_ciphertext, m.attempts, m.approval_hash, m.idempotency_key, m.to_e164,
-       m.error_code`,
+       m.error_code, m.push_reason`,
     [batch]);
   for (const row of rows) {
     // Claimed rows wait their turn in this batch. Refresh the claim just before sending so the
@@ -277,7 +286,19 @@ function openBody(cipher: TextCipher | undefined, row: ClaimedRow): string | und
  * on the server and in the app. A finished task or file opens Messages, where Doddy's message about it is (owner,
  * 10 Nov 2026); a radar story opens On my radar, where "Doddy spotted" lists it (decision 2026-11-13-radar-fixes).
  */
-export function pushData(idempotencyKey: string | undefined): PushData | undefined {
+export function pushData(idempotencyKey: string | undefined, reason?: string | null): PushData | undefined {
+  const known = !!reason && Object.hasOwn(REASONS, reason);
+  // A price watch's push (`watch-triggered:<id>`, `watch-stopped:<id>`) carried nothing before: it gets its kind only
+  // together with its code, so "Less like this" reaches it too. A tap on it still just opens the app.
+  const base = pushKind(idempotencyKey)
+    ?? (known && /^watch-(triggered|stopped):/.test(idempotencyKey ?? "") ? { kind: "price-watch" as const } : undefined);
+  // The gate's reason code and whether "Less like this" applies: a code, never words. Only a code from the server's own
+  // list; anything else adds nothing.
+  if (!base || !known || !reason) return base;
+  return { ...base, reason, adjustable: adjustable(reason) };
+}
+
+function pushKind(idempotencyKey: string | undefined): PushData | undefined {
   if (idempotencyKey?.startsWith("call-result:")) return { kind: "call-result" };
   if (idempotencyKey?.startsWith("errand-result:")) return { kind: "errand-result" };
   if (idempotencyKey?.startsWith("file-watch:")) return { kind: "file-ready" };
@@ -308,7 +329,7 @@ async function sendPush(db: Db, sender: PushSender | undefined, msg: Claimed): P
   for (const d of devices) {
     const r = await sender.send(
       { deviceToken: d.apns_token, environment: d.apns_environment },
-      { title: "Doddy", body: msg.body }, msg.id, pushData(msg.idempotency_key));
+      { title: "Doddy", body: msg.body }, msg.id, pushData(msg.idempotency_key, msg.push_reason));
     if (r.kind === "rejected" && r.deviceGone) {
       await db.query("UPDATE devices SET apns_token_invalid_at = now() WHERE id = $1", [d.id]);
     }
