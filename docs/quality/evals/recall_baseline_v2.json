@@ -244,6 +244,29 @@
       "partial" : false,
       "passed" : true
     },
+    "qt17" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : true,
+      "passed" : true
+    },
+    "qt18" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : true,
+      "passed" : false
+    },
+    "qt19" : {
+      "first" : false,
+      "partial" : true,
+      "passed" : false
+    },
+    "qt20" : {
+      "all_found" : false,
+      "first" : false,
+      "partial" : false,
+      "passed" : false
+    },
     "qu01" : {
       "first" : false,
       "newest_first" : false,
