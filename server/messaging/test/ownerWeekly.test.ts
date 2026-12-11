@@ -43,11 +43,14 @@ describe("owner weekly: the pieces (pure)", () => {
     // The same cell, read straight from the report, so the test follows the baseline when it is raised on purpose.
     const report = readFileSync(path.join(REPO_ROOT, "docs/quality/RECALL_BENCHMARK_V2.md"), "utf8");
     assert.equal(v2.top3, reportCell(report, "All", "Right note in top 3"));
-    assert.match(v2.top3, /^\d+\/48 \(\d+%\)$/);
-    assert.match(v2.honest, /^\d+\/14 \(\d+%\)$/);
-    assert.match(v2.noMatch, /^\d+\/14 \(\d+%\)$/);
+    // Shapes only: the question counts grow when questions are added to the set (#610 took v2 from 48 to 52
+    // answerable questions and broke a test that pinned 48), so the denominators are compared, not fixed.
+    const denominator = (cell: string): string => /^\d+\/(\d+) \(\d+%\)$/.exec(cell)?.[1] ?? `not a count: ${cell}`;
+    assert.match(v2.top3, /^\d+\/\d+ \(\d+%\)$/);
+    assert.match(v2.honest, /^\d+\/\d+ \(\d+%\)$/);
+    assert.equal(denominator(v2.noMatch), denominator(v2.honest), "no-match and honest count the same no-answer questions");
     const hybrid = rows.find((r) => r.set.startsWith("v2") && r.mode.startsWith("hybrid"))!;
-    assert.match(hybrid.top3, /^\d+\/48/);
+    assert.equal(denominator(hybrid.top3), denominator(v2.top3), "word search and hybrid answer the same questions");
   });
 
   test("no benchmark files: every recall row reads not measured", () => {
