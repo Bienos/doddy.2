@@ -91,7 +91,7 @@ final class TaskJobTests: XCTestCase {
                       {"kind":"reminder","say":"Przypomnieć o biletach?","title":"Bilety","due":"2026-12-13T09:00:00"},
                       {"kind":"booking","say":"Brak pól"}]}
         """
-        let task: TaskJobSnapshot = try decode(snapshotJSON(speed: "warp", delivery: "teleported", result: json))
+        let task: TaskJobSnapshot = try decode(snapshotJSON(delivery: "teleported", speed: "warp", result: json))
         XCTAssertEqual(task.speed, .deep, "a speed this version doesn't know is the slower one")
         XCTAssertEqual(task.delivery, .unknown)
         XCTAssertFalse(task.isReadyToSpeak, "an unknown delivery is never read as pending")
