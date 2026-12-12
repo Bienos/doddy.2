@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-12
 - **Decided by:** proposal; the owner said "tak" (go ahead) to building the first two steps (the test set and the server task API). Using it from the voice agent or the app is not decided.
-- **Status:** proposed. The server API is in the repo and tested; nothing is deployed, nothing live uses it.
+- **Status:** proposed. The server API and the DoddyCore client are in the repo and tested; nothing is deployed, nothing live uses it. On 12 Dec the owner said "do all" to the remaining steps; a voice-agent test branch exists (below), but the deploy, the app wiring and any live ElevenLabs change were not done and still need the owner's separate word.
 - **Replaces:** nothing yet. Later it would replace `ask_claude`, `research_now`, `plan_trip`, `hand_over_errand`, `make_document` and `make_something` on the voice agent.
 
 ## Why
@@ -23,3 +23,5 @@ The main voice agent carries about 100 tools and about 50,000 tokens of definiti
 
 ## Evidence
 Run on 12 Dec 2026 in `server/messaging` against a local Postgres 16: the whole suite (`node --test --test-concurrency=1 dist/test/*.test.js`) 1470 pass, 0 fail, 0 skipped, including 25 new tests in `test/tasks.test.ts` and 5 in `test/taskEvalCases.test.ts`. The 30-case task test set (`voice-agent/tests/tasks.json`) is only shape-checked; it has not been scored against any model. Not run: any real model (Anthropic), latency or cost, the Swift app (not compiled), the voice agent, any live service.
+
+Voice agent, 12 Dec 2026 (details and ids in `voice-agent/README.md`, "`do_task` test branch"): a branch of the main ElevenLabs agent has a `do_task` tool in place of `research_now`, `plan_trip`, `hand_over_errand` and `ask_claude`. It has 0% traffic and is not merged; main is unchanged. ElevenLabs tests (tools stubbed, LLM-judged, small samples) on the branch head: 88 of 96 attempts passed across the 37 existing and 11 new tests; the 8 failures are one known miss, one test that still names the detached tool, one unsettled routing case (quick versus the instant look-ups for a one-evening plan) and one conversation stopped by ElevenLabs' own prompt-injection guardrail when a result quoted an injection. Consequence for the app wiring: give the agent only the typed `spoken` text and the one question, never the raw page text.
