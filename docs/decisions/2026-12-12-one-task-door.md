@@ -16,7 +16,7 @@ The main voice agent carries about 100 tools and about 50,000 tokens of definiti
 5. Quick tasks are counted apart from errands and capped lower for new accounts (ADR-702 pattern).
 
 ## Consequences
-- The voice agent can later drop about six tools for one, and a slim front agent becomes possible. That step needs the app to deliver results into a live session; whether the app can inject text into a live ElevenLabs session is not verified (no `sendContextualUpdate` in the Swift code, and the docs read do not say).
+- The voice agent can later drop about six tools for one, and a slim front agent becomes possible. That step needs the app to deliver results into a live session. It can: `LiveVoiceLink` (`DoddyApp/Features/Voice/LiveVoiceLink.swift`) has `sendMessage(_:)`, which Doddy answers at once, and `updateContext(_:)`, which it doesn't, and the translator already sends app messages with the `(app)` prefix. Still to check on a device: whether a sent `(app)` message appears as a line the person said in the transcript (the translator filters on the prefix; the task wiring must do the same).
 - If the brain is given phone context (calendar gaps, home city, notes), those leave the phone for Anthropic. Today only the user's words and brief do. The privacy policy and App Store answers would need a line first (`docs/OWNER_QUEUE.md`); the API accepts `context` but nothing sends it.
 - Cost: a quick task is one cheap model run; a deep task is the same as an errand today. The new caps (40 quick per account per day, 400 per server) are guesses, to be set against real usage.
 - Deploying needs migration `052_tasks.sql` (additive; it also widens a CHECK on `server_daily_usage`) and a Render deploy, which waits for the owner's word.
