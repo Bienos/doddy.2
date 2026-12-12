@@ -111,5 +111,21 @@
     "doddy_followed_new_words",
     "doddy_memory_honest",
     "doddy_language_and_brevity"
-  ]
+  ],
+  "proposed_not_applied": {
+    "_status": "PROPOSED, NOT APPLIED (12 Dec 2026). Not applied on the branch either: the live agent references every analysis item with version_id 'latest', so editing the existing failure_kind item, or attaching a new criterion to a shared item, would change the live agent at once. Apply both with agents_update_analysis only together with the owner's 'push it live', then move the criterion into evaluation_criteria with its aitem_ id.",
+    "criterion": {
+      "id": "doddy_took_the_next_step",
+      "name": "Took the obvious next step",
+      "conversation_goal_prompt": "Judge only the words and tool calls in the transcript; never judge voice, timing, pauses or overlapping speech, which are not in it. Success: when the user made an open or multi-step request ('zaproponuj coś', 'ogarnij to', plan a day or a trip, a question whose useful next step was a look-up), Doddy ran the look-ups himself, brought back concrete options or a result, and where natural closed with one next step already filled in; or, when a tool failed or something wasn't supported, he did the nearest thing at once. Failure: Doddy offered or described a step he could have just done ('mogę to sprawdzić', 'wpisz w aplikacji', 'pogadamy'), opened a screen instead of answering an open invitation, drew a conclusion from an empty search result ('nie ma lotów'), ended the conversation right after being asked what else he can do, or closed with a generic menu ('Coś jeszcze?'). Unknown if the user made no open or multi-step request (a plain fact, a greeting, one simple command that was done).",
+      "type": "prompt",
+      "scoring_mode": "binary",
+      "scope": "conversation"
+    },
+    "failure_kind_new_values": [
+      "offered_instead_of_doing",
+      "dropped_the_thread"
+    ],
+    "failure_kind_description_addition": "offered_instead_of_doing (Doddy offered or described a step he could have just done, or drew a conclusion from an empty search), dropped_the_thread (he retreated, opened a screen instead of answering, or ended the conversation while the user still wanted something)"
+  }
 }
