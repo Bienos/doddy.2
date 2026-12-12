@@ -255,6 +255,23 @@ const schema = z.object({
   // Below 10000 a request couldn't say anything useful, so only 0 (no limit) or at least 10000 is accepted.
   ERRAND_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(0).max(10_000_000).default(DEFAULT_RESEARCH_BUDGET.maxOutputTokens)
     .refine((n) => n === 0 || n >= 10_000, "ERRAND_MAX_OUTPUT_TOKENS must be 0 (no limit) or at least 10000"),
+  // Tasks (decision 2026-12-12-one-task-door): the quick tier of POST /v1/tasks. A quick task runs a fast model with a
+  // small research budget and a short time limit; it counts apart from the errands' daily approvals. A deep task
+  // is an errand (the settings above). Quick tasks run only while ERRANDS_ENABLED=1 too.
+  TASKS_QUICK_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.\-]{1,63}$/).default("claude-sonnet-5-5"),
+  TASKS_QUICK_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
+  TASKS_QUICK_TIME_LIMIT_SECONDS: z.coerce.number().int().min(10).max(600).default(90),
+  TASKS_QUICK_DAILY_PER_ACCOUNT: z.coerce.number().int().min(1).max(10000).default(40),
+  TASKS_QUICK_DAILY_PER_SERVER: z.coerce.number().int().min(1).max(1_000_000).default(400),
+  // Per account still new (ADR-702), so mass-made accounts can't spend the day's quick tasks.
+  TASKS_QUICK_DAILY_NEW_ACCOUNTS: z.coerce.number().int().min(0).max(10000).default(5),
+  TASKS_QUICK_MAX_SEARCHES: z.coerce.number().int().min(0).max(100).default(6),
+  TASKS_QUICK_MAX_FETCHES: z.coerce.number().int().min(0).max(100).default(4),
+  TASKS_QUICK_MAX_REQUESTS: z.coerce.number().int().min(0).max(100).default(6),
+  TASKS_QUICK_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(0).max(1_000_000).default(20_000)
+    .refine((n) => n === 0 || n >= 10_000, "TASKS_QUICK_MAX_OUTPUT_TOKENS must be 0 (no limit) or at least 10000"),
+  // A finished quick task nobody has had (the app says "spoken" or "seen") gets its push or text after this long.
+  TASKS_QUICK_PUSH_AFTER_SECONDS: z.coerce.number().int().min(0).max(1800).default(60),
   // Shopping errands (ADR-607, docs/implementation/SHOPPING.md): the runner's model and the paid
   // look-ups per errand. Serper is the offer source (Google Shopping for Poland); without its key,
   // find_offers answers "not set up" and the runner reads shop pages it finds through web search.
@@ -471,6 +488,17 @@ export interface ErrandSettings {
   budget?: ResearchBudget;
 }
 
+/** Tasks, the quick tier (decision 2026-12-12-one-task-door). A deep task uses ErrandSettings. */
+export interface TaskSettings {
+  quickModel: string; quickEffort: ErrandEffort; quickTimeLimitSeconds: number;
+  quickDailyPerAccount: number; quickDailyPerServer: number;
+  /** The most a still-new account may start per UTC day (0: none). */
+  quickDailyForNewAccounts: number;
+  quickBudget: ResearchBudget;
+  /** How long a finished quick task may wait for the app to say the user has had it, before the push or text goes out. */
+  quickPushAfterSeconds: number;
+}
+
 /** Shopping errands (ADR-607): the runner's model and the paid look-ups per errand. */
 export interface ShoppingSettings {
   model: string; premiumModel: string; premiumAccountIds: string[];
@@ -590,6 +618,7 @@ export interface Config {
   mainVoiceAgentId?: string;
   taskCallSettings: TaskCallSettings;
   errandSettings: ErrandSettings;
+  taskSettings: TaskSettings;
   /** Texts to the user's contacts (decision 2026-11-09-texts-to-contacts); off unless CONTACT_TEXTS_ENABLED=1. */
   contactTextsEnabled: boolean;
   shoppingSettings: ShoppingSettings;
@@ -768,6 +797,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         maxRequests: e.ERRAND_MAX_REQUESTS, maxOutputTokens: e.ERRAND_MAX_OUTPUT_TOKENS,
       },
     },
+    taskSettings: {
+      quickModel: e.TASKS_QUICK_MODEL,
+      quickEffort: e.TASKS_QUICK_EFFORT,
+      quickTimeLimitSeconds: e.TASKS_QUICK_TIME_LIMIT_SECONDS,
+      quickDailyPerAccount: e.TASKS_QUICK_DAILY_PER_ACCOUNT,
+      quickDailyPerServer: e.TASKS_QUICK_DAILY_PER_SERVER,
+      quickDailyForNewAccounts: e.TASKS_QUICK_DAILY_NEW_ACCOUNTS,
+      quickBudget: {
+        maxSearches: e.TASKS_QUICK_MAX_SEARCHES, maxFetches: e.TASKS_QUICK_MAX_FETCHES,
+        maxRequests: e.TASKS_QUICK_MAX_REQUESTS, maxOutputTokens: e.TASKS_QUICK_MAX_OUTPUT_TOKENS,
+      },
+      quickPushAfterSeconds: e.TASKS_QUICK_PUSH_AFTER_SECONDS,
+    },
     shoppingSettings: {
       model: e.SHOPPING_MODEL,
       premiumModel: e.SHOPPING_PREMIUM_MODEL,
@@ -867,6 +909,15 @@ export const DEFAULT_ERRAND_SETTINGS: ErrandSettings = {
   enabled: true, model: "claude-opus-5-5", effort: "high", timeLimitMinutes: 30, maxOpen: 5,
   dailyPerAccount: 10, dailyPerServer: 30,
   dailyForNewAccounts: DEFAULT_NEW_ACCOUNT_POOL.errands, newAccountHours: DEFAULT_NEW_ACCOUNT_HOURS, budget: DEFAULT_RESEARCH_BUDGET,
+};
+
+/** Settings for injected ErrandDeps without their own task settings (tests): a quick task on Sonnet 5.5 at low effort,
+ * 90 seconds, 40 a day per account and 400 for the server, 5 for a still-new account, a push after 60 seconds. */
+export const DEFAULT_TASK_SETTINGS: TaskSettings = {
+  quickModel: "claude-sonnet-5-5", quickEffort: "low", quickTimeLimitSeconds: 90,
+  quickDailyPerAccount: 40, quickDailyPerServer: 400, quickDailyForNewAccounts: 5,
+  quickBudget: { maxSearches: 6, maxFetches: 4, maxRequests: 6, maxOutputTokens: 20_000 },
+  quickPushAfterSeconds: 60,
 };
 
 /** Settings for an injected WatchDeps without its own (tests): on, 5 open, a check every 6 hours.
