@@ -87,8 +87,15 @@ export function providersFrom(config: Config) {
   const es = config.errandSettings;
   const ss = config.shoppingSettings;
   // Shopping errands (ADR-607) go to the shopping runner; the rest to the research runner, as before.
+  const ts = config.taskSettings;
   const errands: ErrandDeps = {
     settings: es,
+    tasks: ts,
+    // The quick tier of tasks (decision 2026-12-12-one-task-door): the same two web tools on a fast model with a small
+    // budget, no browser. Tasks are research, so the shopping runner is not involved.
+    quickResearcher: es.enabled && config.anthropicApiKey
+      ? new ClaudeErrandResearcher(config.anthropicApiKey, { model: ts.quickModel, effort: ts.quickEffort, cardEffort: ts.quickEffort, budget: ts.quickBudget, browser: null })
+      : undefined,
     researcher: es.enabled && config.anthropicApiKey
       ? new RoutingErrandResearcher(
         new ClaudeErrandResearcher(config.anthropicApiKey, { model: es.model, effort: es.effort, budget: es.budget,

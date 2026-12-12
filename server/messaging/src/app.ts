@@ -30,6 +30,7 @@ import { callCaseRoutes } from "./routes/callCases.js";
 import { taskCallWebhookRoutes } from "./routes/taskCallWebhooks.js";
 import { taskCallContext, type TaskCallContext, type TaskCallDeps } from "./taskCalls/context.js";
 import { errandRoutes } from "./routes/errands.js";
+import { taskRoutes } from "./routes/tasks.js";
 import { errandContext, type ErrandContext, type ErrandDeps } from "./errands/context.js";
 import { fileWatchRoutes } from "./routes/fileWatches.js";
 import { studioRoutes } from "./routes/studio.js";
@@ -302,6 +303,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(callCaseRoutes(deps, taskCtx));
   await app.register(taskCallWebhookRoutes(deps, taskCtx));
   await app.register(errandRoutes(deps, errandCtx));
+  await app.register(taskRoutes(deps, errandCtx));
   await app.register(studioRoutes(deps, studioCtx));
   await app.register(fileWatchRoutes(deps, fileWatchCtx));
   await app.register(assistantRoutes(deps));
